@@ -1,0 +1,57 @@
+name: Maestro E2E Tests
+
+# מגדיר מתי הבדיקה תרוץ: רק בדחיפות של קוד או בבקשות מיזוג (PR)
+on:
+  push:
+    branches:
+      - main
+      - develop
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 18
+          cache: 'npm'
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'zulu'
+          java-version: '17'
+
+      - name: Install dependencies
+        run: npm ci
+
+      # בניית גרסת אנדרואיד מהירה ומקומית (ללא EAS) לטובת הבדיקה בלבד
+      - name: Build Android App
+        run: npx expo prebuild --platform android && cd android && ./gradlew assembleDebug
+
+      # התקנת כלי העזר של מאסטרו על שרת הבדיקה
+      - name: Install Maestro CLI
+        run: |
+          curl -Ls "https://get.maestro.mobile.dev" | bash
+          echo "$HOME/.maestro/bin" >> $GITHUB_PATH
+
+      # הפעלת אימולטור אנדרואיד והרצת התסריט שלנו
+      - name: Run Maestro Tests on Android Emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 31
+          target: default
+          arch: x86_64
+          profile: pixel_6
+          script: |
+            # התקנת האפליקציה שבנינו על האימולטור
+            adb install app-debug.apk || adb install android/app/build/outputs/apk/debug/app-debug.apk
+            # הרצת תסריט הניווט שכתבנו
+            maestro test .maestro/navigation_and_shop.yaml

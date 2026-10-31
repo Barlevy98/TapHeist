@@ -1,0 +1,19 @@
+appId: com.tapheist.app
+---
+- launchApp
+- assertVisible: "TAP TO HACK" # מוודא שמסך הבית נטען בהצלחה
+
+# בדיקת מעבר לחנות וטעינת הקטגוריות
+- tapOn: "SHOP"
+- assertVisible: "BLACK MARKET"
+- tapOn: "WORLDS"
+- assertVisible: "PREMIUM WORLDS"
+
+# חזרה למסך הבית ווידוא ניווט תקין
+- tapOn: "BACK TO MENU"
+- assertVisible: "TAP TO HACK"
+
+# בדיקת כניסה למערכת השדרוגים
+- tapOn: "CYBER CORE"
+- assertVisible: "PERMANENT SYSTEM UPGRADES"
+- tapOn: "BACK TO MENU"
