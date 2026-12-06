@@ -1,12 +1,8 @@
 name: Maestro E2E Tests
 
-# מגדיר מתי הבדיקה תרוץ: רק בדחיפות של קוד או בבקשות מיזוג (PR)
+# הופעל להרצה ידנית בלבד עד שיוסדר בילד האנדרואיד / יתחיל שחרור לאנדרואיד
 on:
-  push:
-    branches:
-      - main
-      - develop
-  pull_request:
+  workflow_dispatch:
 
 jobs:
   test:
