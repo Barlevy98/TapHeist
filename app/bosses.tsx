@@ -27,13 +27,15 @@ export default function BossesScreen() {
       const savedBank = await SecureStore.getItemAsync(STORAGE_KEYS.bank);
       const savedDiamonds = await SecureStore.getItemAsync(STORAGE_KEYS.diamonds);
       const savedBosses = await SecureStore.getItemAsync(STORAGE_KEYS.unlockedBosses);
-      const savedDefeated = await SecureStore.getItemAsync('vault_defeated_bosses');
+      const savedDefeated = await SecureStore.getItemAsync(STORAGE_KEYS.defeatedBosses);
 
-      if (savedBank) setBank(Number(savedBank));
-      if (savedDiamonds) setDiamonds(Number(savedDiamonds));
-      if (savedBosses) setUnlockedBosses(JSON.parse(savedBosses));
-      if (savedDefeated) setDefeatedBosses(JSON.parse(savedDefeated));
-    } catch (e) { console.log('Error loading boss data', e); }
+      setBank(savedBank ? Number(savedBank) : 0);
+      setDiamonds(savedDiamonds ? Number(savedDiamonds) : 0);
+      setUnlockedBosses(savedBosses ? JSON.parse(savedBosses) : []);
+      setDefeatedBosses(savedDefeated ? JSON.parse(savedDefeated) : []);
+    } catch (e) {
+      console.log('Error loading boss data', e);
+    }
   };
 
   const handleUnlock = async (boss: Boss) => {
@@ -67,8 +69,8 @@ export default function BossesScreen() {
 
   const handleStartBoss = async (boss: Boss) => {
     await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
-    await SecureStore.setItemAsync('pending_boss_battle', boss.id);
-    router.replace('/'); 
+    await SecureStore.setItemAsync(STORAGE_KEYS.pendingBossBattle, boss.id);
+    router.replace('/');
   };
 
   return (
@@ -91,7 +93,7 @@ export default function BossesScreen() {
             const isDefeated = defeatedBosses.includes(boss.id);
             // V2.0 Linear Progression Logic: A boss is only available if the PREVIOUS boss was defeated.
             const isAvailableToUnlock = index === 0 || defeatedBosses.includes(BOSSES[index - 1].id);
-            
+
             if (!isAvailableToUnlock) {
               return (
                 <View key={boss.id} style={[styles.bossCard, styles.lockedCard]}>
@@ -104,11 +106,11 @@ export default function BossesScreen() {
             return (
               <View key={boss.id} style={[styles.bossCard, { borderColor: isDefeated ? '#00FF66' : boss.themeColor }]}>
                 {isDefeated && <View style={styles.eliminatedBadge}><Text style={styles.eliminatedText}>ELIMINATED</Text></View>}
-                
+
                 <Text style={[styles.bossName, { color: boss.themeColor }]}>{boss.name}</Text>
-                <Text style={styles.threatLevel}>THREAT LEVEL: {'💀'.repeat(Math.ceil(boss.targetHits / 15))}</Text>
+                <Text style={styles.threatLevel}>THREAT LEVEL: {'🔥'.repeat(Math.ceil(boss.targetHits / 15))}</Text>
                 <Text style={styles.bossDesc}>{boss.desc}</Text>
-                
+
                 <View style={styles.statsRow}>
                   <Text style={styles.statText}>HITS: {boss.targetHits}</Text>
                   <Text style={styles.statText}>BASE SPEED: {boss.speedModifier}x</Text>
@@ -171,22 +173,22 @@ const styles = StyleSheet.create({
   diamondText: { color: '#00FFFF', fontSize: 18, fontWeight: 'bold', marginTop: 5 },
   screenTitle: { fontSize: 32, color: '#FF3B30', fontWeight: '900', letterSpacing: 2, textAlign: 'center' },
   subtitle: { color: '#AAA', fontSize: 12, textAlign: 'center', marginBottom: 20, letterSpacing: 1 },
-  
+
   bossCard: { width: '90%', backgroundColor: '#111', borderWidth: 2, padding: 20, borderRadius: 15, marginBottom: 20, position: 'relative', overflow: 'hidden' },
   lockedCard: { borderColor: '#333', backgroundColor: '#0A0A0A', opacity: 0.7, paddingVertical: 40, alignItems: 'center' },
   classifiedText: { color: '#FF3B30', fontSize: 22, fontWeight: '900', letterSpacing: 4, marginBottom: 10 },
   lockedDesc: { color: '#666', fontSize: 12, fontWeight: 'bold', letterSpacing: 1 },
-  
+
   eliminatedBadge: { position: 'absolute', top: 15, right: -30, backgroundColor: '#00FF66', paddingVertical: 5, paddingHorizontal: 30, transform: [{ rotate: '45deg' }], zIndex: 10 },
   eliminatedText: { color: '#000', fontWeight: '900', fontSize: 10, letterSpacing: 2 },
 
   bossName: { fontSize: 24, fontWeight: '900', letterSpacing: 2, marginBottom: 2 },
   threatLevel: { fontSize: 12, color: '#FFF', marginBottom: 10, letterSpacing: 1 },
   bossDesc: { color: '#AAA', fontSize: 13, marginBottom: 15, lineHeight: 18 },
-  
+
   statsRow: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 15, backgroundColor: 'rgba(255,255,255,0.05)', padding: 10, borderRadius: 8 },
   statText: { color: '#FFF', fontSize: 11, fontWeight: 'bold', letterSpacing: 1 },
-  
+
   rewardsBox: { backgroundColor: 'rgba(0, 255, 102, 0.05)', borderWidth: 1, padding: 10, borderRadius: 8, alignItems: 'center', marginBottom: 20 },
   rewardsLabel: { fontSize: 10, fontWeight: 'bold', letterSpacing: 1, marginBottom: 5 },
   rewardValue: { fontSize: 16, fontWeight: '900' },

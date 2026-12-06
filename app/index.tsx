@@ -261,9 +261,9 @@ export default function GameScreen() {
         if (!rewardedAd.loaded) rewardedAd.load();
         if (!interstitialAd.loaded) interstitialAd.load();
 
-        const bossId = await SecureStore.getItemAsync('pending_boss_battle');
+        const bossId = await SecureStore.getItemAsync(STORAGE_KEYS.pendingBossBattle);
         if (bossId) {
-          await SecureStore.deleteItemAsync('pending_boss_battle');
+          await SecureStore.deleteItemAsync(STORAGE_KEYS.pendingBossBattle);
           const foundBoss = BOSSES.find(b => b.id === bossId);
           if (foundBoss) setPendingBoss(foundBoss);
         }
@@ -782,11 +782,11 @@ export default function GameScreen() {
           setRunDiamondsEarned(d => d + bonusDiamonds);
           playScoreAnimation(bonusCash);
           
-          SecureStore.getItemAsync('vault_defeated_bosses').then((savedDefeated) => {
+          SecureStore.getItemAsync(STORAGE_KEYS.defeatedBosses).then((savedDefeated) => {
             const defeatedArr = savedDefeated ? JSON.parse(savedDefeated) : [];
             if (!defeatedArr.includes(activeBoss.id)) {
               defeatedArr.push(activeBoss.id);
-              SecureStore.setItemAsync('vault_defeated_bosses', JSON.stringify(defeatedArr));
+              SecureStore.setItemAsync(STORAGE_KEYS.defeatedBosses, JSON.stringify(defeatedArr));
             }
           });
           
@@ -797,7 +797,6 @@ export default function GameScreen() {
 
       const tier = getRewardTier(newCombo, activeWorld.id);
       const diamondGain = tier.gain;
-      // כאן התיקון שביקשת! מכפיל את הבסיס פי 6 בזמן המיני-גיים.
       const currentMultiplier = isOverdrive ? multiplier * 6 : multiplier;
 
       if (isFirewallActive || gameState === 'BOSS_BATTLE') {
@@ -932,7 +931,6 @@ export default function GameScreen() {
           score={score}
           lastRewardEarned={lastRewardEarned}
           isDiamondTarget={isDiamondTarget}
-          // כאן התיקון השני! מעביר את המכפיל המוגדל ישירות למסך למעלה כדי שתראה את זה קופץ
           multiplier={isOverdrive ? multiplier * 6 : multiplier}
           floatingScoreStyle={floatingScoreStyle}
           isShieldActive={isShieldActive}
