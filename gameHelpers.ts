@@ -12,9 +12,9 @@ export const STORAGE_KEYS = {
   claimedMissions: 'vault_claimed_missions',
   maxCombo: 'stat_maxCombo',
   maxMultiplier: 'stat_maxMultiplier',
-  maxBank: 'stat_maxBank', 
-  bestRunCash: 'stat_best_run_cash', 
-  bestRunDiamonds: 'stat_best_run_diamonds', 
+  maxBank: 'stat_maxBank',
+  bestRunCash: 'stat_best_run_cash',
+  bestRunDiamonds: 'stat_best_run_diamonds',
   totalHeists: 'stat_total_heists',
   diamondTutorial: 'has_seen_tutorial',
   coreTutorial: 'has_seen_core_tutorial',
@@ -26,7 +26,7 @@ export const STORAGE_KEYS = {
   inv_smart_shield: 'inv_smart_shield',
   inv_time_freeze: 'inv_time_freeze',
   inv_precision_focus: 'inv_precision_focus',
-  
+
   weeklyExpiry: 'weekly_missions_expiry_time',
   weeklyActiveIds: 'weekly_active_missions_ids',
   weeklyClaimed: 'weekly_missions_claimed_ids',
@@ -36,10 +36,12 @@ export const STORAGE_KEYS = {
 
   prestigeMultiplier: 'stat_prestige_mult',
   gamesSinceFirewall: 'stat_games_firewall',
-  
+
   // --- V2.0 SKILLS & BOSSES ---
   playerSkills: 'vault_player_skills',
   unlockedBosses: 'vault_unlocked_bosses',
+  defeatedBosses: 'vault_defeated_bosses',
+  pendingBossBattle: 'pending_boss_battle',
 } as const;
 
 export function formatNumber(num: number): string {
@@ -68,7 +70,7 @@ export async function addPowerUp(id: string, amount: number = 1): Promise<number
 
 export function getNextSundayMidnight(): number {
   const d = new Date();
-  const day = d.getDay(); 
+  const day = d.getDay();
   const daysToSunday = day === 0 ? 7 : 7 - day;
   const nextSunday = new Date(d.getFullYear(), d.getMonth(), d.getDate() + daysToSunday, 23, 59, 59, 999);
   return nextSunday.getTime();
@@ -260,7 +262,7 @@ export type NextUnlock = {
   currency: 'cash' | 'diamond';
   price: number;
   missing: number;
- };
+};
 
 export function getNextUnlock(
   bank: number,
@@ -368,14 +370,14 @@ export function getNextRankDetails(heists: number, maxCombo: number) {
   const currentIndex = RANKS_ORDER.indexOf(currentRank);
 
   if (currentIndex === RANKS_ORDER.length - 1) {
-    return null; 
+    return null;
   }
 
   const nextRank = RANKS_ORDER[currentIndex + 1];
   let targetHeists = 0;
   let targetCombo = 0;
 
-  switch(nextRank) {
+  switch (nextRank) {
     case 'PACKET SNIFFER': targetHeists = 5; targetCombo = 8; break;
     case 'MALWARE DEV': targetHeists = 10; targetCombo = 12; break;
     case 'WHITE HAT': targetHeists = 25; targetCombo = 20; break;
@@ -408,7 +410,7 @@ export function getCumulativeRankRewards(oldRank: string, newRank: string) {
   const newIndex = RANKS_ORDER.indexOf(newRank);
   let totalCash = 0;
   let totalDiamonds = 0;
-  
+
   if (oldIndex >= 0 && newIndex > oldIndex) {
     for (let i = oldIndex + 1; i <= newIndex; i++) {
       const reward = getRankReward(RANKS_ORDER[i]);
@@ -422,26 +424,26 @@ export function getCumulativeRankRewards(oldRank: string, newRank: string) {
 }
 
 export function getRewardTier(nextCombo: number, worldId: string) {
-  const SILVER = '#E6E8FA'; 
-  const GOLD = '#FFD700';   
-  const RED = '#FF2A2A';    
-  const BLACK = '#0A0A0A'; 
+  const SILVER = '#E6E8FA';
+  const GOLD = '#FFD700';
+  const RED = '#FF2A2A';
+  const BLACK = '#0A0A0A';
 
   if (worldId === 'cyber') {
     return { gain: 5, color: BLACK, isBlack: true };
   } else if (worldId === 'diamond_world') {
-    if (nextCombo >= 26) return { gain: 4, color: RED }; 
-    if (nextCombo >= 16) return { gain: 3, color: GOLD }; 
-    if (nextCombo >= 11) return { gain: 2, color: SILVER }; 
-    return { gain: 1, color: '#00FFFF' }; 
+    if (nextCombo >= 26) return { gain: 4, color: RED };
+    if (nextCombo >= 16) return { gain: 3, color: GOLD };
+    if (nextCombo >= 11) return { gain: 2, color: SILVER };
+    return { gain: 1, color: '#00FFFF' };
   } else if (worldId === 'nebula') {
     if (nextCombo >= 126) return { gain: 4, color: RED };
     return { gain: 3, color: GOLD };
   } else {
-    if (nextCombo >= 126) return { gain: 4, color: RED }; 
-    if (nextCombo >= 101) return { gain: 3, color: GOLD }; 
-    if (nextCombo >= 51)  return { gain: 2, color: SILVER }; 
-    return { gain: 1, color: '#00FFFF' }; 
+    if (nextCombo >= 126) return { gain: 4, color: RED };
+    if (nextCombo >= 101) return { gain: 3, color: GOLD };
+    if (nextCombo >= 51) return { gain: 2, color: SILVER };
+    return { gain: 1, color: '#00FFFF' };
   }
 }
 
@@ -464,10 +466,10 @@ export async function upgradeSkillLevel(skillId: string): Promise<number> {
 export async function getSkillBonus(skillId: string): Promise<number> {
   const skills = await getPlayerSkills();
   const currentLevel = skills[skillId] || 0;
-  
+
   const skillDef = SKILLS.find(s => s.id === skillId);
   if (!skillDef) return 0;
-  
+
   const levelDef = skillDef.levels.find(l => l.level === currentLevel);
   return levelDef ? levelDef.value : 0;
 }

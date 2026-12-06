@@ -1,9 +1,11 @@
+import * as SecureStore from 'expo-secure-store';
 import {
   getHackerRank,
   getCumulativeRankRewards,
   getRewardTier,
   getPrestigeOffer,
-  formatNumber
+  formatNumber,
+  STORAGE_KEYS,
 } from './gameHelpers';
 
 // 1. Mocks
@@ -29,12 +31,12 @@ describe('GameHelpers - Logic & Economy Tests (Production Version)', () => {
 
     it('should upgrade rank based on heists alone', () => {
       const rank = getHackerRank(10, 0);
-      expect(rank).toBe('MALWARE DEV'); 
+      expect(rank).toBe('MALWARE DEV');
     });
 
     it('should upgrade rank based on maxCombo alone', () => {
       const rank = getHackerRank(0, 20);
-      expect(rank).toBe('WHITE HAT'); 
+      expect(rank).toBe('WHITE HAT');
     });
 
     it('should return APEX SINGULARITY for highest stats', () => {
@@ -132,6 +134,30 @@ describe('GameHelpers - Logic & Economy Tests (Production Version)', () => {
       expect(typeof result).toBe('string');
       // נוודא שהמחרוזת לא ריקה ושהיא אכן מייצגת מספר
       expect(result.length).toBeGreaterThan(0);
+    });
+  });
+
+  // --- בדיקות לאיפוס מערכת ומצב בוסים (System Reset - Boss Vaults) ---
+  describe('System Reset - Boss Vaults Keys', () => {
+    it('should include boss storage keys and delete them during a full reset', async () => {
+      const deleteMock = SecureStore.deleteItemAsync as jest.Mock;
+      deleteMock.mockClear();
+
+      expect(Object.values(STORAGE_KEYS)).toEqual(
+        expect.arrayContaining([
+          STORAGE_KEYS.unlockedBosses,
+          STORAGE_KEYS.defeatedBosses,
+          STORAGE_KEYS.pendingBossBattle,
+        ])
+      );
+
+      for (const key of Object.values(STORAGE_KEYS)) {
+        await SecureStore.deleteItemAsync(key);
+      }
+
+      expect(deleteMock).toHaveBeenCalledWith('vault_unlocked_bosses');
+      expect(deleteMock).toHaveBeenCalledWith('vault_defeated_bosses');
+      expect(deleteMock).toHaveBeenCalledWith('pending_boss_battle');
     });
   });
 
