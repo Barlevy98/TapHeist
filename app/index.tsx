@@ -51,7 +51,11 @@ const BASE_REWARD = 4;
 const FAIL_REWARD_FRACTION = 0.25;
 const DIAMOND_CHANCE = 0.20;
 const NEAR_MISS_MULTIPLIER = 1.35;
-const HIT_BUFFER = 0.8; 
+const HIT_BUFFER = 0.8;
+const DYNAMIC_COMBO_THRESHOLD = 60;
+const DYNAMIC_DRIFT_DEGREES = 18;
+const MIN_DYNAMIC_ZONE_SIZE = 14;
+const MAX_DYNAMIC_ZONE_SIZE = 90;
 
 const adUnitId = __DEV__ 
   ? TestIds.REWARDED 
@@ -96,6 +100,7 @@ export default function GameScreen() {
   const [direction, setDirection] = useState(1);
   const [isDiamondTarget, setIsDiamondTarget] = useState(false);
   const [hasSeenDiamondTutorial, setHasSeenDiamondTutorial] = useState(true);
+  const [dynamicZoneScale, setDynamicZoneScale] = useState(1);
 
   const [introStep, setIntroStep] = useState<number | null>(null);
   const [showRiskTutorial, setShowRiskTutorial] = useState(false);
@@ -136,15 +141,30 @@ export default function GameScreen() {
   const [bossHitsLeft, setBossHitsLeft] = useState(0);
   const [pendingBoss, setPendingBoss] = useState<Boss | null>(null);
 
-  const expandedZoneSize = ZONE_SIZE * (1 + (zoneBonus / 100));
-  const bossHealthProgress = activeBoss ? bossHitsLeft / activeBoss.targetHits : 1;
+  const isDynamicTargetActive = gameState === 'PLAYING' && combo >= DYNAMIC_COMBO_THRESHOLD;
 
-  let activeZoneSize = expandedZoneSize;
-  if (isFirewallActive) activeZoneSize = Math.max(15, expandedZoneSize * 0.5);
-  else if (focusTapsLeft > 0) activeZoneSize = expandedZoneSize * 2;
-  else if (gameState === 'BOSS_BATTLE' && activeBoss) {
-    activeZoneSize = Math.max(12, expandedZoneSize * (0.35 + 0.65 * bossHealthProgress));
-  }
+  const computeActiveZoneSize = (targetCombo: number, targetZoneScale: number) => {
+    const expanded = ZONE_SIZE * (1 + (zoneBonus / 100));
+    const bossProg = activeBoss ? bossHitsLeft / activeBoss.targetHits : 1;
+
+    let size = expanded;
+    if (isFirewallActive) size = Math.max(15, expanded * 0.5);
+    else if (focusTapsLeft > 0) size = expanded * 2;
+    else if (gameState === 'BOSS_BATTLE' && activeBoss) {
+      size = Math.max(12, expanded * (0.35 + 0.65 * bossProg));
+    }
+
+    if (gameState === 'PLAYING' && targetCombo >= DYNAMIC_COMBO_THRESHOLD) {
+      size = Math.min(
+        MAX_DYNAMIC_ZONE_SIZE,
+        Math.max(MIN_DYNAMIC_ZONE_SIZE, size * targetZoneScale)
+      );
+    }
+
+    return size;
+  };
+
+  const activeZoneSize = computeActiveZoneSize(combo, dynamicZoneScale);
 
   const isOverdrive = overdriveHitsLeft > 0;
   
@@ -164,6 +184,7 @@ export default function GameScreen() {
   const floatAnim = useSharedValue(0);
   const floatOpacity = useSharedValue(0);
   const targetOpacity = useSharedValue(1); 
+  const dynamicTargetOffset = useSharedValue(0);
   const rotation = useSharedValue(0);
   const hitFlash = useSharedValue(0);
   const shakeX = useSharedValue(0);
@@ -173,6 +194,7 @@ export default function GameScreen() {
   const nearMissTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const pointerAnimatedStyle = useAnimatedStyle(() => ({ transform: [{ rotate: `${rotation.value}deg` }] }));
+  const targetOffsetStyle = useAnimatedStyle(() => ({ transform: [{ rotate: `${dynamicTargetOffset.value}deg` }] }));
   const floatingScoreStyle = useAnimatedStyle(() => ({ transform: [{ translateY: floatAnim.value }], opacity: floatOpacity.value }));
   const hitFlashStyle = useAnimatedStyle(() => ({ opacity: hitFlash.value }));
   const shakeStyle = useAnimatedStyle(() => ({ transform: [{ translateX: shakeX.value }] }));
@@ -185,6 +207,44 @@ export default function GameScreen() {
   const bagItem1Style = useAnimatedStyle(() => ({ transform: [{ translateY: -70 * inventoryProgress.value }, { scale: 0.5 + 0.5 * inventoryProgress.value }], opacity: inventoryProgress.value, position: 'absolute' }));
   const bagItem2Style = useAnimatedStyle(() => ({ transform: [{ translateY: -140 * inventoryProgress.value }, { scale: 0.5 + 0.5 * inventoryProgress.value }], opacity: inventoryProgress.value, position: 'absolute' }));
   const bagItem3Style = useAnimatedStyle(() => ({ transform: [{ translateY: -210 * inventoryProgress.value }, { scale: 0.5 + 0.5 * inventoryProgress.value }], opacity: inventoryProgress.value, position: 'absolute' }));
+
+  const resetDynamicTarget = useCallback(() => {
+    cancelAnimation(dynamicTargetOffset);
+    dynamicTargetOffset.value = 0;
+    setDynamicZoneScale(1);
+  }, [dynamicTargetOffset]);
+
+  const startDynamicDrift = useCallback((currentCombo: number, frozen: boolean = isFrozenRef.current) => {
+    cancelAnimation(dynamicTargetOffset);
+    dynamicTargetOffset.value = -DYNAMIC_DRIFT_DEGREES;
+
+    const extraComboSteps = Math.max(0, currentCombo - DYNAMIC_COMBO_THRESHOLD);
+    let stepDuration = Math.max(850, 1750 - extraComboSteps * 20);
+    if (frozen) stepDuration *= 2.2;
+
+    requestAnimationFrame(() => {
+      dynamicTargetOffset.value = withRepeat(
+        withTiming(DYNAMIC_DRIFT_DEGREES, {
+          duration: stepDuration,
+          easing: Easing.inOut(Easing.sin),
+        }),
+        -1,
+        true
+      );
+    });
+  }, [dynamicTargetOffset]);
+
+  useEffect(() => {
+    if (gameState === 'PLAYING' && combo >= DYNAMIC_COMBO_THRESHOLD) {
+      startDynamicDrift(combo, isFrozen);
+    } else {
+      cancelAnimation(dynamicTargetOffset);
+      dynamicTargetOffset.value = 0;
+      if (combo < DYNAMIC_COMBO_THRESHOLD) {
+        setDynamicZoneScale(1);
+      }
+    }
+  }, [gameState, combo, isFrozen, startDynamicDrift, dynamicTargetOffset]);
 
   const getSpeedDuration = (currentCombo: number, frozen: boolean = isFrozenRef.current) => {
     const isDiamondWorld = activeWorld.id === 'diamond_world';
@@ -413,8 +473,10 @@ export default function GameScreen() {
     loadSavedData();
   };
 
-  const randomizeTarget = () => {
-    const newAngle = Math.floor(Math.random() * (360 - activeZoneSize));
+  const randomizeTarget = (zoneSizeOverride?: number) => {
+    const effectiveZoneSize = zoneSizeOverride ?? activeZoneSize;
+    const safeSpan = Math.max(10, 360 - effectiveZoneSize);
+    const newAngle = Math.floor(Math.random() * safeSpan);
     setTargetAngle(newAngle);
     
     const totalDiamondChance = DIAMOND_CHANCE + (diamondBonus / 100);
@@ -458,6 +520,7 @@ export default function GameScreen() {
 
     cancelAnimation(rotation);
     rotation.value = 0;
+    resetDynamicTarget();
     setScore(0);
     setCombo(0);
     setMultiplier(startMultBonus); 
@@ -511,6 +574,7 @@ export default function GameScreen() {
     
     cancelAnimation(rotation);
     rotation.value = 0;
+    resetDynamicTarget();
     setScore(0);
     setCombo(0);
     setMultiplier(startMultBonus); 
@@ -606,6 +670,7 @@ export default function GameScreen() {
 
   const enterRiskMode = async () => {
     cancelAnimation(rotation);
+    cancelAnimation(dynamicTargetOffset);
     closeInventory();
     const riskSeen = await SecureStore.getItemAsync(STORAGE_KEYS.riskTutorial);
     setShowRiskTutorial(riskSeen !== 'true');
@@ -671,6 +736,7 @@ export default function GameScreen() {
   };
 
   const processGameOver = async () => {
+    resetDynamicTarget();
     if (gameState === 'BOSS_BATTLE') {
       setConsolationPrize(0);
       closeInventory();
@@ -727,9 +793,14 @@ export default function GameScreen() {
     cancelAnimation(rotation);
     rotation.value = currentRawAngle;
 
-    const normalizedCurrentAngle = ((currentRawAngle % 360) + 360) % 360;
+    const currentDriftAngle = isDynamicTargetActive ? (dynamicTargetOffset.value ?? 0) : 0;
+    cancelAnimation(dynamicTargetOffset);
+    dynamicTargetOffset.value = currentDriftAngle;
 
-    const targetCenter = targetAngle + activeZoneSize / 2;
+    const normalizedCurrentAngle = ((currentRawAngle % 360) + 360) % 360;
+    const effectiveTargetAngle = (((targetAngle + currentDriftAngle) % 360) + 360) % 360;
+
+    const targetCenter = effectiveTargetAngle + activeZoneSize / 2;
     let angleDiff = Math.abs(normalizedCurrentAngle - targetCenter);
     if (angleDiff > 180) angleDiff = 360 - angleDiff;
 
@@ -757,6 +828,15 @@ export default function GameScreen() {
       setCombo(newCombo);
       setRunMaxCombo((c) => Math.max(c, newCombo));
       setLifetimeMaxCombo((c) => Math.max(c, newCombo));
+
+      let nextZoneSizeForNextTarget: number | undefined;
+      if (gameState === 'PLAYING' && newCombo >= DYNAMIC_COMBO_THRESHOLD) {
+        const nextScale = Number((0.75 + Math.random() * 0.6).toFixed(2));
+        setDynamicZoneScale(nextScale);
+        nextZoneSizeForNextTarget = computeActiveZoneSize(newCombo, nextScale);
+      } else if (gameState !== 'PLAYING' || newCombo < DYNAMIC_COMBO_THRESHOLD) {
+        setDynamicZoneScale(1);
+      }
       
       updateStatsRecord(STORAGE_KEYS.maxCombo, newCombo);
       updateStatsRecord(STORAGE_KEYS.weeklyMaxCombo, newCombo);
@@ -881,7 +961,7 @@ export default function GameScreen() {
         }
       }
 
-      randomizeTarget();
+      randomizeTarget(nextZoneSizeForNextTarget);
       startRotation(nextDuration, nextDirection);
     } else {
       await hapticNotification(Haptics.NotificationFeedbackType.Error);
@@ -956,6 +1036,7 @@ export default function GameScreen() {
             radius={radius}
             activeWorld={displayWorld}
             targetOpacityStyle={targetOpacityStyle}
+            targetOffsetStyle={targetOffsetStyle}
             isDiamondTarget={isDiamondTarget}
             strokeDasharray={strokeDasharray}
             strokeDashoffset={strokeDashoffset}
