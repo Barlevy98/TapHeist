@@ -10,6 +10,7 @@ export default function VaultRing({
   radius,
   activeWorld,
   targetOpacityStyle,
+  targetOffsetStyle,
   isDiamondTarget,
   strokeDasharray,
   strokeDashoffset,
@@ -57,6 +58,12 @@ export default function VaultRing({
     transform: [{ scale: comboScale.value }]
   }));
 
+  const isDynamicPlaying = gameState === 'PLAYING' && combo >= 60;
+  const ringTargetAnimatedStyle =
+    gameState === 'BOSS_BATTLE'
+      ? {}
+      : [targetOpacityStyle, isDynamicPlaying && targetOffsetStyle ? targetOffsetStyle : null];
+
   return (
     <View style={[styles.vaultContainer, { width: CIRCLE_SIZE, height: CIRCLE_SIZE }]}>
       
@@ -79,7 +86,7 @@ export default function VaultRing({
         <Circle cx={CIRCLE_SIZE / 2} cy={CIRCLE_SIZE / 2} r={radius} stroke={activeWorld.vaultRing} strokeWidth={STROKE_WIDTH} fill="none" />
       </Svg>
 
-      <Animated.View style={[styles.svg, gameState === 'BOSS_BATTLE' ? {} : targetOpacityStyle]} pointerEvents="none">
+      <Animated.View style={[styles.svg, ringTargetAnimatedStyle]} pointerEvents="none">
         <Svg width={CIRCLE_SIZE} height={CIRCLE_SIZE}>
           <Circle
             cx={CIRCLE_SIZE / 2} cy={CIRCLE_SIZE / 2} r={radius} stroke={blockColor}

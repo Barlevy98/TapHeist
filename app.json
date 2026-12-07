@@ -2,7 +2,7 @@
   "expo": {
     "name": "Tap Heist",
     "slug": "tap-heist",
-    "version": "2.0",
+    "version": "2.1",
     "scheme": "tapheist",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
