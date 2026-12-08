@@ -21,23 +21,48 @@ describe('VaultRing - V2.0 Mechanics', () => {
   };
 
   it('renders combo counter only when combo > 0 and game is active', async () => {
-    // הוספת await לפני ה-render
     const { getByText, queryByText, rerender } = await render(
       <VaultRing {...defaultProps} gameState="START" combo={0} isOverdrive={false} />
     );
-    
+
     expect(queryByText('COMBO')).toBeNull();
 
-    // הוספת await לפני ה-rerender
     await rerender(<VaultRing {...defaultProps} gameState="PLAYING" combo={15} isOverdrive={false} />);
     expect(getByText('15')).toBeTruthy();
     expect(getByText('COMBO')).toBeTruthy();
   });
 
   it('applies Overdrive block color logic', async () => {
-    // הוספת await
     const { toJSON } = await render(
       <VaultRing {...defaultProps} gameState="PLAYING" combo={45} isOverdrive={true} />
+    );
+    expect(toJSON()).toBeTruthy();
+  });
+
+  it('renders cleanly with decoy active and inactive during PLAYING', async () => {
+    const { toJSON, rerender } = await render(
+      <VaultRing
+        {...defaultProps}
+        gameState="PLAYING"
+        combo={52}
+        isOverdrive={false}
+        isDecoyActive={true}
+        decoyAngle={180}
+        decoyZoneSize={18}
+      />
+    );
+    expect(toJSON()).toBeTruthy();
+
+    await rerender(
+      <VaultRing
+        {...defaultProps}
+        gameState="PLAYING"
+        combo={52}
+        isOverdrive={false}
+        isDecoyActive={false}
+        decoyAngle={180}
+        decoyZoneSize={18}
+      />
     );
     expect(toJSON()).toBeTruthy();
   });

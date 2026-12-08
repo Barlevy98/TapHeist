@@ -21,7 +21,10 @@ export default function VaultRing({
   currentRewardTier,
   activeBoss,
   combo,
-  isOverdrive
+  isOverdrive,
+  isDecoyActive = false,
+  decoyAngle = 180,
+  decoyZoneSize = 18
 }: any) {
   
   const displayColor = currentRewardTier?.color || '#00FFFF';
@@ -64,6 +67,10 @@ export default function VaultRing({
       ? {}
       : [targetOpacityStyle, isDynamicPlaying && targetOffsetStyle ? targetOffsetStyle : null];
 
+  const circumference = 2 * Math.PI * radius;
+  const decoyDasharray = `${(decoyZoneSize / 360) * circumference} ${circumference}`;
+  const decoyDashoffset = -(decoyAngle / 360) * circumference;
+
   return (
     <View style={[styles.vaultContainer, { width: CIRCLE_SIZE, height: CIRCLE_SIZE }]}>
       
@@ -82,8 +89,22 @@ export default function VaultRing({
         </>
       )}
 
-      <Svg width={CIRCLE_SIZE} height={CIRCLE_SIZE} style={styles.svg}>
+      <Svg width={CIRCLE_SIZE} height={CIRCLE_SIZE} style={styles.svg} pointerEvents="none">
         <Circle cx={CIRCLE_SIZE / 2} cy={CIRCLE_SIZE / 2} r={radius} stroke={activeWorld.vaultRing} strokeWidth={STROKE_WIDTH} fill="none" />
+        {isDecoyActive && (
+          <Circle
+            cx={CIRCLE_SIZE / 2}
+            cy={CIRCLE_SIZE / 2}
+            r={radius}
+            stroke="#FF5500"
+            strokeWidth={STROKE_WIDTH}
+            fill="none"
+            strokeDasharray={decoyDasharray}
+            strokeDashoffset={decoyDashoffset}
+            origin={`${CIRCLE_SIZE / 2}, ${CIRCLE_SIZE / 2}`}
+            rotation="-90"
+          />
+        )}
       </Svg>
 
       <Animated.View style={[styles.svg, ringTargetAnimatedStyle]} pointerEvents="none">

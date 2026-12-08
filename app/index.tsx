@@ -57,6 +57,19 @@ const DYNAMIC_DRIFT_DEGREES = 18;
 const MIN_DYNAMIC_ZONE_SIZE = 14;
 const MAX_DYNAMIC_ZONE_SIZE = 90;
 
+// Scoped Decoy / Mine configuration (Combo 50+, standard PLAYING mode only)
+const DECOY_COMBO_THRESHOLD = 50;
+const DECOY_ZONE_SIZE = 18;
+const DECOY_MIN_SEPARATION_DEGREES = 58;
+const DECOY_CASH_PENALTY_FRACTION = 0.15;
+
+const normalizeAngle = (angle: number) => ((angle % 360) + 360) % 360;
+
+const circularDistance = (a: number, b: number) => {
+  const diff = Math.abs(normalizeAngle(a) - normalizeAngle(b));
+  return diff > 180 ? 360 - diff : diff;
+};
+
 const adUnitId = __DEV__ 
   ? TestIds.REWARDED 
   : (Platform.OS === 'ios' ? 'ca-app-pub-9244809721385064/8775411934' : 'ca-app-pub-9244809721385064/5943204821');
@@ -97,6 +110,7 @@ export default function GameScreen() {
   const inventoryProgress = useSharedValue(0);
 
   const [targetAngle, setTargetAngle] = useState(0);
+  const [decoyAngle, setDecoyAngle] = useState(180);
   const [direction, setDirection] = useState(1);
   const [isDiamondTarget, setIsDiamondTarget] = useState(false);
   const [hasSeenDiamondTutorial, setHasSeenDiamondTutorial] = useState(true);
@@ -142,6 +156,14 @@ export default function GameScreen() {
   const [pendingBoss, setPendingBoss] = useState<Boss | null>(null);
 
   const isDynamicTargetActive = gameState === 'PLAYING' && combo >= DYNAMIC_COMBO_THRESHOLD;
+  const isOverdrive = overdriveHitsLeft > 0;
+  const isDecoyActive =
+    gameState === 'PLAYING' &&
+    combo >= DECOY_COMBO_THRESHOLD &&
+    !isOverdrive &&
+    !isFirewallActive &&
+    focusTapsLeft === 0 &&
+    activeWorld.id !== 'zk_vault';
 
   const computeActiveZoneSize = (targetCombo: number, targetZoneScale: number) => {
     const expanded = ZONE_SIZE * (1 + (zoneBonus / 100));
@@ -166,7 +188,29 @@ export default function GameScreen() {
 
   const activeZoneSize = computeActiveZoneSize(combo, dynamicZoneScale);
 
-  const isOverdrive = overdriveHitsLeft > 0;
+  const computeSafeDecoyAngle = (
+    currentTargetAngle: number,
+    currentZoneSize: number,
+    targetCombo: number
+  ) => {
+    const driftAllowance = targetCombo >= DYNAMIC_COMBO_THRESHOLD ? DYNAMIC_DRIFT_DEGREES : 0;
+    const minSeparation = Math.max(
+      DECOY_MIN_SEPARATION_DEGREES,
+      currentZoneSize / 2 + DECOY_ZONE_SIZE / 2 + driftAllowance + 14
+    );
+
+    const targetCenter = normalizeAngle(currentTargetAngle + currentZoneSize / 2);
+
+    for (let i = 0; i < 36; i++) {
+      const candidate = Math.floor(Math.random() * 360);
+      const candidateCenter = normalizeAngle(candidate + DECOY_ZONE_SIZE / 2);
+      if (circularDistance(candidateCenter, targetCenter) >= minSeparation) {
+        return candidate;
+      }
+    }
+
+    return normalizeAngle(targetCenter + 180 - DECOY_ZONE_SIZE / 2);
+  };
   
   const displayWorld = isOverdrive
     ? { ...activeWorld, bg: '#1A1A00', vaultRing: '#FFD700', textPrimary: '#FFCC00', textSecondary: '#FFF' }
@@ -473,11 +517,13 @@ export default function GameScreen() {
     loadSavedData();
   };
 
-  const randomizeTarget = (zoneSizeOverride?: number) => {
+  const randomizeTarget = (zoneSizeOverride?: number, comboOverride?: number) => {
     const effectiveZoneSize = zoneSizeOverride ?? activeZoneSize;
+    const effectiveCombo = comboOverride ?? combo;
     const safeSpan = Math.max(10, 360 - effectiveZoneSize);
     const newAngle = Math.floor(Math.random() * safeSpan);
     setTargetAngle(newAngle);
+    setDecoyAngle(computeSafeDecoyAngle(newAngle, effectiveZoneSize, effectiveCombo));
     
     const totalDiamondChance = DIAMOND_CHANCE + (diamondBonus / 100);
     const isDiamond = activeWorld.id === 'diamond_world' ? true : (Math.random() < totalDiamondChance);
@@ -563,7 +609,7 @@ export default function GameScreen() {
     
     setGameState('PLAYING');
     setTimeout(() => {
-      randomizeTarget();
+      randomizeTarget(undefined, 0);
       startRotation(getSpeedDuration(0), 1);
     }, 0);
   };
@@ -594,7 +640,7 @@ export default function GameScreen() {
     setGameState('BOSS_BATTLE');
     
     setTimeout(() => {
-      randomizeTarget();
+      randomizeTarget(undefined, 0);
       startRotation(getSpeedDuration(0), 1);
     }, 0);
   };
@@ -797,17 +843,20 @@ export default function GameScreen() {
     cancelAnimation(dynamicTargetOffset);
     dynamicTargetOffset.value = currentDriftAngle;
 
-    const normalizedCurrentAngle = ((currentRawAngle % 360) + 360) % 360;
-    const effectiveTargetAngle = (((targetAngle + currentDriftAngle) % 360) + 360) % 360;
+    const normalizedCurrentAngle = normalizeAngle(currentRawAngle);
+    const effectiveTargetAngle = normalizeAngle(targetAngle + currentDriftAngle);
 
     const targetCenter = effectiveTargetAngle + activeZoneSize / 2;
-    let angleDiff = Math.abs(normalizedCurrentAngle - targetCenter);
-    if (angleDiff > 180) angleDiff = 360 - angleDiff;
+    const angleDiff = circularDistance(normalizedCurrentAngle, targetCenter);
 
     const currentHitBuffer = activeWorld.id === 'arctic' ? HIT_BUFFER + 1.5 : HIT_BUFFER;
 
     const isHit = angleDiff <= (activeZoneSize / 2) + currentHitBuffer;
     const isNearMiss = !isHit && angleDiff <= ((activeZoneSize / 2) + currentHitBuffer) * NEAR_MISS_MULTIPLIER;
+
+    const decoyCenter = normalizeAngle(decoyAngle + DECOY_ZONE_SIZE / 2);
+    const decoyDiff = circularDistance(normalizedCurrentAngle, decoyCenter);
+    const isDecoyHit = !isHit && isDecoyActive && decoyDiff <= (DECOY_ZONE_SIZE / 2) + HIT_BUFFER;
 
     if (isHit) {
       let isEndingOverdrive = false;
@@ -961,8 +1010,33 @@ export default function GameScreen() {
         }
       }
 
-      randomizeTarget(nextZoneSizeForNextTarget);
+      randomizeTarget(nextZoneSizeForNextTarget, newCombo);
       startRotation(nextDuration, nextDirection);
+    } else if (isDecoyHit) {
+      await hapticNotification(Haptics.NotificationFeedbackType.Error);
+
+      if (isShieldActive) {
+        setIsShieldActive(false);
+        cancelAnimation(shieldScale); shieldScale.value = 1;
+        flashMiss();
+        showNearMiss('🛡️ SHIELD BLOCKED MINE!');
+        const nextDirection = direction === 1 ? -1 : 1;
+        setDirection(nextDirection);
+        randomizeTarget(undefined, combo);
+        startRotation(getSpeedDuration(combo), nextDirection);
+        return;
+      }
+
+      flashMiss();
+      const penalty = Math.floor(score * DECOY_CASH_PENALTY_FRACTION);
+      if (penalty > 0) {
+        setScore((s) => Math.max(0, s - penalty));
+      }
+      setCombo(0);
+      setDynamicZoneScale(1);
+      showNearMiss(penalty > 0 ? `💣 MINE HIT! -$${formatNumber(penalty)}` : '💣 MINE HIT! COMBO RESET');
+      randomizeTarget(undefined, 0);
+      startRotation(getSpeedDuration(0), direction);
     } else {
       await hapticNotification(Haptics.NotificationFeedbackType.Error);
 
@@ -1048,6 +1122,9 @@ export default function GameScreen() {
             activeBoss={activeBoss}
             combo={combo}
             isOverdrive={isOverdrive}
+            isDecoyActive={isDecoyActive}
+            decoyAngle={decoyAngle}
+            decoyZoneSize={DECOY_ZONE_SIZE}
           />
         </Pressable>
 
