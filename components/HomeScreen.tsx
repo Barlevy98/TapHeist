@@ -2,7 +2,7 @@ import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { useRouter } from 'expo-router';
-import { formatNumber, NextUnlock } from '../gameHelpers';
+import { formatNumber, NextUnlock, titleCase } from '../gameHelpers';
 import { COLORS, FONT } from '../theme';
 import { Button } from './Button';
 
@@ -13,8 +13,6 @@ const TABS = [
   { label: 'Missions', route: '/missions', icon: 'M5 4H19V20H5ZM8 9h8M8 13h8M8 17h4' },
   { label: 'Profile', route: '/stats', icon: 'M12 12a4 4 0 100-8 4 4 0 000 8ZM4 21c0-5 4-7 8-7s8 2 8 7' },
 ];
-
-const titleCase = (text: string) => text.toLowerCase().replace(/(^|[\s.])\w/g, (c) => c.toUpperCase());
 
 export function HomeTitle({ hackerRank }: { hackerRank: string }) {
   return (

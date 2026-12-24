@@ -326,16 +326,16 @@ const SearchLight = React.memo(function SearchLight() {
   );
 });
 
-export const WorldScene = React.memo(function WorldScene({ worldId, modeColor }: { worldId: string; modeColor?: string }) {
+export const WorldScene = React.memo(function WorldScene({ worldId, modeColor, isStill = false }: { worldId: string; modeColor?: string; isStill?: boolean }) {
   const Scene = SCENES[worldId] ?? SCENES.darknet;
-  const drift = modeColor ? undefined : DRIFTS[worldId];
+  const drift = modeColor || isStill ? undefined : DRIFTS[worldId];
   return (
     <View style={styles.scene} pointerEvents="none">
       <Svg style={fill} viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMid slice">
         {modeColor ? <DepositRoom color={modeColor} /> : <Scene />}
       </Svg>
       {drift && <DriftLayer drift={drift} />}
-      {!modeColor && worldId === 'zk_vault' && <SearchLight />}
+      {!modeColor && !isStill && worldId === 'zk_vault' && <SearchLight />}
       {/* Keeps the score and the buttons readable on every scene. */}
       <Svg style={fill} viewBox="0 0 1 1" preserveAspectRatio="none">
         <Defs>
@@ -354,12 +354,10 @@ export const WorldScene = React.memo(function WorldScene({ worldId, modeColor }:
 });
 
 // A small square picture of a world, for the shop.
-export const WorldThumb = React.memo(function WorldThumb({ worldId, size }: { worldId: string; size: number }) {
+export const WorldThumb = React.memo(function WorldThumb({ worldId }: { worldId: string }) {
   const Scene = SCENES[worldId] ?? SCENES.darknet;
   return (
-    <View style={{ width: size, height: size, borderRadius: 12, overflow: 'hidden' }}>
-      <Svg width={size} height={size} viewBox="0 190 390 390"><Scene /></Svg>
-    </View>
+    <Svg width="100%" height="100%" viewBox="0 190 390 390"><Scene /></Svg>
   );
 });
 

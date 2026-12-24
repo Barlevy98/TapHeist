@@ -13,6 +13,8 @@ export const COLORS = {
   danger: '#FF3B3B',
 };
 
+export const RARITY_COLORS = { common: '#9AA5B1', rare: '#57A8FF', epic: '#C98BFF', legendary: '#FFC83D' };
+
 const channels = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
 
 export function mixColors(from: string, to: string, amount: number): string {

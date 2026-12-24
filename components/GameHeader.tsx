@@ -4,13 +4,8 @@ import Animated from 'react-native-reanimated';
 import Svg, { Path, Polygon } from 'react-native-svg';
 import { formatNumber } from '../gameHelpers';
 import { BOSS_LIVES, BOSS_PHASES, getBossPhase } from '../bossFight';
+import { DiamondIcon } from './Price';
 import { COLORS, FONT, mixColors } from '../theme';
-
-const DiamondSvg = ({ color, size = 18 }: { color: string, size?: number }) => (
-  <Svg viewBox="0 0 24 24" width={size} height={size}>
-    <Path d="M 5 5 L 19 5 L 24 11 L 12 23 L 0 11 Z" fill={color} />
-  </Svg>
-);
 
 export default function GameHeader({
   activeWorld,
@@ -48,7 +43,7 @@ export default function GameHeader({
       {isRunVisible && !isBossFight ? (
         <View style={styles.runHeader} pointerEvents="none">
           <View style={styles.row}>
-            {isDiamondWorld && <DiamondSvg color={activeWorld.textPrimary} size={30} />}
+            {isDiamondWorld && <DiamondIcon color={activeWorld.textPrimary} size={30} />}
             <Text style={styles.scoreText} numberOfLines={1}>
               {isDiamondWorld ? ` ${formatNumber(runDiamondsEarned)}` : `$${formatNumber(score)}`}
             </Text>
@@ -56,7 +51,7 @@ export default function GameHeader({
               <Text style={[styles.floatingScoreText, { color: lastRewardIsDiamond ? displayColor : COLORS.target }]}>
                 +{!lastRewardIsDiamond && '$'}{formatNumber(lastRewardEarned)}
               </Text>
-              {lastRewardIsDiamond && <DiamondSvg color={displayColor} size={16} />}
+              {lastRewardIsDiamond && <DiamondIcon color={displayColor} size={16} />}
             </Animated.View>
           </View>
           {multiplier > 1 && (
@@ -69,7 +64,7 @@ export default function GameHeader({
         <View style={styles.header} pointerEvents="none">
           <Text style={styles.bankText} numberOfLines={1}>${formatNumber(bank)}</Text>
           <View style={styles.row}>
-            <DiamondSvg color={COLORS.diamond} size={16} />
+            <DiamondIcon color={COLORS.diamond} size={16} />
             <Text style={styles.bankText} numberOfLines={1}> {formatNumber(diamonds)}</Text>
           </View>
         </View>
