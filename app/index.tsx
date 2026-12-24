@@ -16,6 +16,7 @@ import { useFocusEffect } from 'expo-router';
 import { RewardedAd, RewardedAdEventType, InterstitialAd, AdEventType, TestIds } from 'react-native-google-mobile-ads';
 import * as StoreReview from 'expo-store-review';
 
+import { retryAdLoads } from '../adRetry';
 import GameHeader from '../components/GameHeader';
 import TacticalArsenal from '../components/TacticalArsenal';
 import GameUI from '../components/GameUI';
@@ -334,12 +335,16 @@ export default function GameScreen() {
       interstitialAd.load();
     });
 
+    const stopRewardedRetry = retryAdLoads(rewardedAd);
+    const stopInterstitialRetry = retryAdLoads(interstitialAd);
+
     rewardedAd.load();
     interstitialAd.load();
 
     return () => { 
       unsubscribeLoaded(); unsubscribeEarned(); unsubscribeClosed(); 
       unsubInterstitialLoaded(); unsubInterstitialClosed();
+      stopRewardedRetry(); stopInterstitialRetry();
     };
   }, []);
 
