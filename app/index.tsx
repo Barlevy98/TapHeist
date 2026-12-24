@@ -18,6 +18,7 @@ import { RewardedAd, RewardedAdEventType, InterstitialAd, AdEventType, TestIds }
 import * as StoreReview from 'expo-store-review';
 
 import { retryAdLoads } from '../adRetry';
+import { GAMES_BETWEEN_ADS, loadAd } from '../ads';
 import GameHeader from '../components/GameHeader';
 import TacticalArsenal from '../components/TacticalArsenal';
 import GameUI from '../components/GameUI';
@@ -158,6 +159,7 @@ export default function GameScreen() {
 
   const [interstitialLoaded, setInterstitialLoaded] = useState(false);
   const [gamesSinceAd, setGamesSinceAd] = useState(0);
+  const [isStartPending, setIsStartPending] = useState(false);
 
   const [startRank, setStartRank] = useState('SCRIPT KIDDIE');
   const [rankUpModal, setRankUpModal] = useState<any>(null);
@@ -367,7 +369,7 @@ export default function GameScreen() {
     const unsubscribeEarned = rewardedAd.addAdEventListener(RewardedAdEventType.EARNED_REWARD, () => setPendingRevive(true));
     const unsubscribeClosed = rewardedAd.addAdEventListener(AdEventType.CLOSED, () => {
       setAdLoaded(false);
-      rewardedAd.load(); 
+      loadAd(rewardedAd);
     });
 
     const unsubInterstitialLoaded = interstitialAd.addAdEventListener(AdEventType.LOADED, () => {
@@ -376,14 +378,15 @@ export default function GameScreen() {
     
     const unsubInterstitialClosed = interstitialAd.addAdEventListener(AdEventType.CLOSED, () => {
       setInterstitialLoaded(false);
-      interstitialAd.load();
+      setIsStartPending(true);
+      loadAd(interstitialAd);
     });
 
     const stopRewardedRetry = retryAdLoads(rewardedAd);
     const stopInterstitialRetry = retryAdLoads(interstitialAd);
 
-    rewardedAd.load();
-    interstitialAd.load();
+    loadAd(rewardedAd);
+    loadAd(interstitialAd);
 
     return () => { 
       unsubscribeLoaded(); unsubscribeEarned(); unsubscribeClosed(); 
@@ -413,8 +416,8 @@ export default function GameScreen() {
       const initFocus = async () => {
         await loadSavedData();
         await loadHapticsEnabled();
-        if (!rewardedAd.loaded) rewardedAd.load();
-        if (!interstitialAd.loaded) interstitialAd.load();
+        loadAd(rewardedAd);
+        loadAd(interstitialAd);
 
         const bossId = await SecureStore.getItemAsync(STORAGE_KEYS.pendingBossBattle);
         if (bossId) {
@@ -750,13 +753,24 @@ export default function GameScreen() {
       return;
     }
     
-    if (gamesSinceAd >= 5 && interstitialLoaded) {
-      interstitialAd.show();
+    if (gamesSinceAd >= GAMES_BETWEEN_ADS && interstitialLoaded) {
       setGamesSinceAd(0);
+      try {
+        await interstitialAd.show(); // the heist starts when the ad closes
+      } catch (e) {
+        console.log('Ad did not open', e);
+        await startGame();
+      }
     } else {
       await startGame();
     }
   };
+
+  useEffect(() => {
+    if (!isStartPending) return;
+    setIsStartPending(false);
+    startGame();
+  }, [isStartPending]);
 
   const startRotation = (duration: number, dir: number) => {
     cancelAnimation(rotation);
@@ -933,11 +947,6 @@ export default function GameScreen() {
     targetOpacity.value = 1; 
     setGameState('GAMEOVER');
     setMissionBadge(await countClaimableMissions());
-
-    if (gamesSinceAd >= 5 && interstitialLoaded) {
-      interstitialAd.show();
-      setGamesSinceAd(0);
-    }
   };
 
   const winBossFight = async (boss: Boss) => {
