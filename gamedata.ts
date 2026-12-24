@@ -131,9 +131,9 @@ export const SKINS: Skin[] = [
 ];
 
 export const WORLDS: World[] = [
-  { id: 'darknet', name: 'DARKNET (DEFAULT)', currency: 'cash', price: 0, bg: '#050505', vaultRing: '#1A1A1A', textPrimary: '#FFFFFF', textSecondary: '#666666', trait: 'Standard Heist' },
+  { id: 'darknet', name: 'DARKNET', currency: 'cash', price: 0, bg: '#050505', vaultRing: '#1A1A1A', textPrimary: '#FFFFFF', textSecondary: '#666666', trait: 'Standard Heist' },
   { id: 'retro', name: 'RETRO ARCADE', currency: 'cash', price: 3000, bg: '#1A0B2E', vaultRing: '#FF007F', textPrimary: '#FFD700', textSecondary: '#00FFFF', trait: '+20% Cash Multiplier, Slower Speed' },
-  { id: 'arctic', name: 'ARCTIC LAB', currency: 'cash', price: 8000, bg: '#F2F2F7', vaultRing: '#D1D1D6', textPrimary: '#1C1C1E', textSecondary: '#8E8E93', trait: 'Slippery Pointer (Extra Forgiving Hit Zone)' },
+  { id: 'arctic', name: 'ARCTIC LAB', currency: 'cash', price: 8000, bg: '#071B33', vaultRing: '#D1D1D6', textPrimary: '#E9F8FF', textSecondary: '#8FC3DE', trait: 'Slippery Pointer (Extra Forgiving Hit Zone)' },
   
   { id: 'diamond_world', name: 'DIAMOND MINE', currency: 'diamond', price: 250, bg: '#050011', vaultRing: '#110022', textPrimary: '#00FFFF', textSecondary: '#660088', trait: 'Earn Diamonds Only (High Combo Yield)' },
   { id: 'zk_vault', name: 'ZERO-KNOWLEDGE', currency: 'diamond', price: 500, bg: '#09090B', vaultRing: '#27272A', textPrimary: '#A1A1AA', textSecondary: '#52525B', trait: 'Invisible Target Zone After First Rotation' },

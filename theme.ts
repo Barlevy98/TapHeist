@@ -34,8 +34,6 @@ export function contrast(a: string, b: string): number {
   return (hi + 0.05) / (lo + 0.05);
 }
 
-export const isLightColor = (hex: string) => luminance(hex) > 0.4;
-
 // Metal and light of the vault. The dial stays dark everywhere, so targets and pointers stay readable.
 export interface VaultTheme {
   low: string;

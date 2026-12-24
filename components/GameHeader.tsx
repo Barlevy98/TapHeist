@@ -4,7 +4,7 @@ import Animated from 'react-native-reanimated';
 import Svg, { Path, Polygon } from 'react-native-svg';
 import { formatNumber } from '../gameHelpers';
 import { BOSS_LIVES, BOSS_PHASES, getBossPhase } from '../bossFight';
-import { COLORS, FONT, isLightColor, mixColors } from '../theme';
+import { COLORS, FONT, mixColors } from '../theme';
 
 const DiamondSvg = ({ color, size = 18 }: { color: string, size?: number }) => (
   <Svg viewBox="0 0 24 24" width={size} height={size}>
@@ -42,8 +42,6 @@ export default function GameHeader({
   const isBossFight = !!activeBoss && ['BOSS_BATTLE', 'GAMEOVER'].includes(gameState);
   const isRunVisible = ['PLAYING', 'RISK', 'GAMEOVER', 'REVIVE_OFFER', 'MINE_TUTORIAL'].includes(gameState);
   const isDiamondWorld = activeWorld.id === 'diamond_world';
-  const isLight = isLightColor(activeWorld.bg);
-  const textColor = isLight ? '#1C1C1E' : '#FFFFFF';
 
   return (
     <>
@@ -51,7 +49,7 @@ export default function GameHeader({
         <View style={styles.runHeader} pointerEvents="none">
           <View style={styles.row}>
             {isDiamondWorld && <DiamondSvg color={activeWorld.textPrimary} size={30} />}
-            <Text style={[styles.scoreText, { color: textColor }]} numberOfLines={1}>
+            <Text style={styles.scoreText} numberOfLines={1}>
               {isDiamondWorld ? ` ${formatNumber(runDiamondsEarned)}` : `$${formatNumber(score)}`}
             </Text>
             <Animated.View style={[styles.floatingScoreContainer, floatingScoreStyle]}>
@@ -69,10 +67,10 @@ export default function GameHeader({
         </View>
       ) : !isBossFight && (
         <View style={styles.header} pointerEvents="none">
-          <Text style={[styles.bankText, { color: textColor }]} numberOfLines={1}>${formatNumber(bank)}</Text>
+          <Text style={styles.bankText} numberOfLines={1}>${formatNumber(bank)}</Text>
           <View style={styles.row}>
-            <DiamondSvg color={isLight ? '#007A99' : COLORS.diamond} size={16} />
-            <Text style={[styles.bankText, { color: textColor }]} numberOfLines={1}> {formatNumber(diamonds)}</Text>
+            <DiamondSvg color={COLORS.diamond} size={16} />
+            <Text style={styles.bankText} numberOfLines={1}> {formatNumber(diamonds)}</Text>
           </View>
         </View>
       )}
@@ -135,10 +133,10 @@ export default function GameHeader({
 const styles = StyleSheet.create({
   header: { position: 'absolute', top: 20, width: '100%', flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 28, zIndex: 10 },
   row: { flexDirection: 'row', alignItems: 'center' },
-  bankText: { fontFamily: FONT.bold, fontSize: 20 },
+  bankText: { color: '#FFFFFF', fontFamily: FONT.bold, fontSize: 20 },
 
   runHeader: { position: 'absolute', top: 24, width: '100%', alignItems: 'center', zIndex: 10 },
-  scoreText: { fontFamily: FONT.bold, fontSize: 48 },
+  scoreText: { color: '#FFFFFF', fontFamily: FONT.bold, fontSize: 48 },
   floatingScoreContainer: { position: 'absolute', left: '100%', top: 44, marginLeft: 8, flexDirection: 'row', alignItems: 'center', width: 140 },
   floatingScoreText: { fontFamily: FONT.bold, fontSize: 20 },
   multiplierPill: { backgroundColor: COLORS.gold, borderRadius: 14, paddingHorizontal: 18, paddingVertical: 3 },
@@ -153,6 +151,6 @@ const styles = StyleSheet.create({
   miniBoostIcon: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(10,10,15,0.85)', padding: 8, borderRadius: 12, borderWidth: 1.5, shadowOffset: { width: 0, height: 0 }, shadowOpacity: 0.8, shadowRadius: 8 },
   
   notificationsContainer: { position: 'absolute', top: 128, width: '100%', alignItems: 'center', zIndex: 10 },
-  warningText: { color: '#FF6B61', fontSize: 16, fontFamily: FONT.semibold, letterSpacing: 1 },
-  nearMissText: { color: '#FFCC00', fontSize: 18, fontFamily: FONT.bold, marginTop: 4, letterSpacing: 2 },
+  warningText: { color: '#FFFFFF', backgroundColor: 'rgba(5,6,10,0.72)', borderRadius: 14, overflow: 'hidden', paddingHorizontal: 14, paddingVertical: 4, fontSize: 15, fontFamily: FONT.semibold },
+  nearMissText: { color: COLORS.gold, backgroundColor: 'rgba(5,6,10,0.72)', borderRadius: 14, overflow: 'hidden', paddingHorizontal: 14, paddingVertical: 4, fontSize: 17, fontFamily: FONT.bold, marginTop: 4, textAlign: 'center' },
 });

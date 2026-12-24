@@ -63,12 +63,12 @@ export default function GameUI({
 
   return (
     <>
-      {gameState === 'START' && <HomeTitle background={activeWorld.bg ?? '#050505'} hackerRank={hackerRank} />}
+      {gameState === 'START' && <HomeTitle hackerRank={hackerRank} />}
       {gameState === 'CASHED_OUT' && <Text style={styles.vaultOpenTitle}>VAULT OPEN</Text>}
 
       <View style={styles.uiContainer} pointerEvents="box-none">
         {gameState === 'START' && (
-          <HomePanel background={activeWorld.bg ?? '#050505'} nextUnlock={mainNextUnlock} missionBadge={missionBadge} onStart={startGame} />
+          <HomePanel nextUnlock={mainNextUnlock} missionBadge={missionBadge} onStart={startGame} />
         )}
 
         {gameState === 'FIREWALL_TUTORIAL' && (
