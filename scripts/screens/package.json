@@ -1,0 +1,12 @@
+{
+  "name": "tapheist-screens",
+  "private": true,
+  "description": "Used only by compare.js. Kept apart from the app, so the app does not install any of it.",
+  "dependencies": {
+    "pixelmatch": "5.3.0",
+    "playwright": "1.63.0",
+    "pngjs": "7.0.0",
+    "react-dom": "19.1.0",
+    "react-native-web": "0.21.4"
+  }
+}
