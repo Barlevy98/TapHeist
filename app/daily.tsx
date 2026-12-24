@@ -5,7 +5,7 @@ import * as SecureStore from 'expo-secure-store';
 import { Stack, useFocusEffect } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { captureRef } from 'react-native-view-shot';
-import Animated, { cancelAnimation, Easing, ReduceMotion, useAnimatedStyle, useSharedValue, withDelay, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
+import Animated from 'react-native-reanimated';
 import { Button } from '../components/Button';
 import type { Hit } from '../components/HitBurst';
 import { Price } from '../components/Price';
@@ -21,17 +21,16 @@ import { SKINS } from '../gamedata';
 import { APP_STORE_URL, formatNumber, hapticImpact, hapticNotification, isPerfectHit, STORAGE_KEYS, titleCase } from '../gameHelpers';
 import { playHit, playSound, setMusicLevel } from '../sound';
 import { COLORS, FONT } from '../theme';
+import { useDial } from '../useDial';
 
 const { width, height } = Dimensions.get('window');
 const RING = Math.min(width * 0.7, height * 0.325);
 const TRACK = 25;
-const HIT_BUFFER = 0.8;
 const START_PAUSE_MS = 700;
 const MISS_SHOW_MS = 1100;
 const CALENDAR_DAYS = 28;
 
 const MARK_COLORS: Record<string, string> = { h: COLORS.target, p: COLORS.gold, d: COLORS.diamond, x: COLORS.danger };
-const turn = (angle: number) => ((angle % 360) + 360) % 360;
 
 type Phase = 'loading' | 'ready' | 'playing' | 'missed' | 'cracked' | 'done';
 
@@ -49,14 +48,7 @@ export default function DailyScreen() {
   const endTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const cardRef = useRef<View>(null);
 
-  const rotation = useSharedValue(0);
-  const targetOpacity = useSharedValue(1);
-  const hitFlash = useSharedValue(0);
-  const shakeX = useSharedValue(0);
-  const pointerStyle = useAnimatedStyle(() => ({ transform: [{ rotate: `${rotation.value}deg` }] }));
-  const targetOpacityStyle = useAnimatedStyle(() => ({ opacity: targetOpacity.value }));
-  const hitFlashStyle = useAnimatedStyle(() => ({ opacity: hitFlash.value }));
-  const shakeStyle = useAnimatedStyle(() => ({ transform: [{ translateX: shakeX.value }] }));
+  const dial = useDial();
 
   const load = async () => {
     const today = getDailyNumber();
@@ -79,21 +71,7 @@ export default function DailyScreen() {
   }, []));
   useEffect(() => () => { if (endTimer.current) clearTimeout(endTimer.current); }, []);
 
-  // The pointer always turns, even with Reduce Motion on, because without it there is no game.
-  const aimAt = (index: number, pauseMs: number) => {
-    const { direction, turnMs } = vault.targets[index];
-    const from = rotation.value % 360;
-    cancelAnimation(rotation);
-    rotation.value = from;
-    const spin = withRepeat(withTiming(from + 360 * direction, { duration: turnMs, easing: Easing.linear }), -1, false, undefined, ReduceMotion.Never);
-    rotation.value = pauseMs > 0 ? withDelay(pauseMs, spin, ReduceMotion.Never) : spin;
-
-    cancelAnimation(targetOpacity);
-    targetOpacity.value = 1;
-    if (vault.rule.id === 'fade') {
-      targetOpacity.value = withDelay(pauseMs, withSequence(ReduceMotion.Never, withTiming(1, { duration: 350 }), withTiming(0, { duration: 250 })), ReduceMotion.Never);
-    }
-  };
+  const aimAt = (index: number, pauseMs: number) => dial.aimAt(vault.targets[index], pauseMs, vault.rule.id === 'fade');
 
   const saveMarks = () => {
     const run = { day, marks: marksRef.current, isDone: false };
@@ -107,14 +85,12 @@ export default function DailyScreen() {
     setPhase('playing');
     marksRef.current = '';
     saveMarks();
-    rotation.value = 0;
+    dial.reset();
     aimAt(0, START_PAUSE_MS);
   };
 
   const end = (result: 'missed' | 'cracked') => {
-    cancelAnimation(rotation);
-    cancelAnimation(targetOpacity);
-    targetOpacity.value = 1;
+    dial.stop();
     setMusicLevel(0);
     setPhase(result);
     const saved = saving.current.then(() => finishDailyRun(day, marksRef.current));
@@ -127,15 +103,14 @@ export default function DailyScreen() {
     if (phase !== 'playing' || marksRef.current.includes('x') || marksRef.current.length >= DAILY_HITS) return;
     const index = marksRef.current.length;
     const target = vault.targets[index];
-    const angle = turn(rotation.value);
-    const away = Math.abs(turn(angle - (target.angle + target.zone / 2) + 180) - 180);
+    const { angle, away, isHit } = dial.readTap(target);
 
-    if (away > target.zone / 2 + HIT_BUFFER) {
+    if (!isHit) {
       marksRef.current += 'x';
       setMarks(marksRef.current);
       playSound('miss');
       hapticNotification(Haptics.NotificationFeedbackType.Error);
-      shakeX.value = withSequence(...[-12, 12, -8, 8, 0].map((x) => withTiming(x, { duration: 40 })));
+      dial.shake();
       end('missed');
       return;
     }
@@ -146,8 +121,7 @@ export default function DailyScreen() {
     const hits = marksRef.current.length;
     setMarks(marksRef.current);
     setLastHit({ id: hits, angle, isPerfect, color: isPerfect ? COLORS.gold : MARK_COLORS[mark] });
-    hitFlash.value = 0.55;
-    hitFlash.value = withTiming(0, { duration: 220 });
+    dial.flash();
     hapticImpact(Haptics.ImpactFeedbackStyle.Medium);
     if (target.isDiamond) playSound('diamond'); else playHit(hits);
     if (isPerfect) playSound('perfect');
@@ -177,7 +151,7 @@ export default function DailyScreen() {
     return (
       <SafeAreaView style={styles.game}>
         <Stack.Screen options={{ gestureEnabled: false }} />
-        <Animated.View style={[styles.game, shakeStyle]}>
+        <Animated.View style={[styles.game, dial.shakeStyle]}>
           <WorldScene worldId={vault.world.id} modeColor={modeColor} />
           <View style={styles.gameHeader} pointerEvents="none">
             <Text style={styles.count}>{hits} / {DAILY_HITS}</Text>
@@ -194,9 +168,7 @@ export default function DailyScreen() {
                 activeWorld={vault.world}
                 activeSkin={skin}
                 gameState={phase === 'playing' ? 'PLAYING' : 'GAMEOVER'}
-                targetOpacityStyle={targetOpacityStyle}
-                hitFlashStyle={hitFlashStyle}
-                pointerAnimatedStyle={pointerStyle}
+                {...dial.ringStyles}
                 targetAngle={target.angle}
                 zoneSize={target.zone}
                 isDiamondTarget={target.isDiamond}
