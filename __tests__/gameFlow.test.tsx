@@ -1,0 +1,193 @@
+import React from 'react';
+import { act, fireEvent, screen } from '@testing-library/react-native';
+import { renderRouter } from 'expo-router/testing-library';
+import { Stack, router } from 'expo-router';
+
+// Runs the real screens. Only native modules and the random target choice are replaced.
+let mockStore: Record<string, string> = {};
+let mockAngle = 0;
+
+jest.mock('expo-secure-store', () => ({
+  getItemAsync: async (key: string) => mockStore[key] ?? null,
+  setItemAsync: async (key: string, value: string) => { mockStore[key] = value; },
+  deleteItemAsync: async (key: string) => { delete mockStore[key]; },
+}));
+jest.mock('expo-haptics', () => ({
+  impactAsync: async () => {},
+  notificationAsync: async () => {},
+  ImpactFeedbackStyle: { Light: 'light', Medium: 'medium', Heavy: 'heavy' },
+  NotificationFeedbackType: { Success: 'success', Error: 'error', Warning: 'warning' },
+}));
+jest.mock('expo-store-review', () => ({ hasAction: async () => false, requestReview: () => {} }));
+jest.mock('react-native-reanimated', () => require('react-native-reanimated/mock'));
+jest.mock('react-native-google-mobile-ads', () => {
+  const createForAdRequest = () => ({
+    loaded: false, load: () => {}, show: () => {},
+    addAdEventListener: () => () => {}, addAdEventsListener: () => () => {},
+  });
+  return {
+    RewardedAd: { createForAdRequest }, InterstitialAd: { createForAdRequest },
+    RewardedAdEventType: {}, AdEventType: {}, TestIds: {},
+  };
+});
+// The pointer always reads 0 degrees here: a target at 0 is a hit, a target at 180 is a miss.
+jest.mock('../targetPicker', () => ({ pickTargetAngle: () => mockAngle, pickIsDiamond: () => false }));
+
+import GameScreen from '../app/index';
+import BossesScreen from '../app/bosses';
+import SettingsScreen from '../app/settings';
+
+// renderRouter turns on fake timers.
+const settle = async (ms = 40) => {
+  await act(async () => { await jest.advanceTimersByTimeAsync(ms); });
+};
+
+const start = async (saved: Record<string, string> = {}) => {
+  mockAngle = 0;
+  mockStore = {
+    has_seen_tutorial: 'true', has_seen_core_tutorial: 'true', has_seen_risk_tutorial: 'true',
+    has_seen_mine_tutorial: 'true',
+    last_daily_claim_date: new Date().toISOString().slice(0, 10),
+    vault_bank: '1000', stat_total_heists: '5', ...saved,
+  };
+  await renderRouter(
+    { _layout: () => <Stack />, index: GameScreen, bosses: BossesScreen, settings: SettingsScreen },
+    { initialUrl: '/' }
+  );
+  await settle(100);
+};
+
+const tap = async () => {
+  await act(async () => { fireEvent(screen.getByTestId('vault-touch-area'), 'pressIn'); });
+  await settle(20);
+};
+const press = async (text: string | RegExp) => {
+  const button = screen.getByText(text);
+  await act(async () => { fireEvent.press(button); });
+  await settle();
+};
+const playTo = async (combo: number) => {
+  await tap();
+  while (!screen.queryByText(String(combo))) {
+    if (screen.queryByText(/RISK IT/)) await press(/RISK IT/);
+    else await tap();
+  }
+};
+const missNext = async () => { mockAngle = 180; await tap(); await tap(); };
+
+afterEach(() => jest.restoreAllMocks());
+
+describe('cash out', () => {
+  const reachRisk = async () => { await tap(); for (let i = 0; i < 10; i++) await tap(); };
+
+  it('pays once when pressed twice', async () => {
+    await start();
+    await reachRisk();
+    const button = screen.getByText(/CASH OUT/);
+    await act(async () => { fireEvent.press(button); fireEvent.press(button); });
+    await settle();
+    expect(mockStore.vault_bank).toBe('1040');
+    expect(mockStore.stat_total_heists).toBe('6');
+  });
+
+  it('ignores RISK IT once CASH OUT was pressed', async () => {
+    await start();
+    await reachRisk();
+    const cashOut = screen.getByText(/CASH OUT/);
+    const riskIt = screen.getByText(/RISK IT/);
+    await act(async () => { fireEvent.press(cashOut); fireEvent.press(riskIt); });
+    await settle();
+    expect(screen.getByText('HACK SUCCESSFUL')).toBeTruthy();
+    expect(mockStore.vault_bank).toBe('1040');
+  });
+});
+
+describe('boss fights', () => {
+  const boss = { pending_boss_battle: 'boss_mainframe', stat_maxCombo: '12', stat_total_heists: '10' };
+  const win = async () => { for (let i = 0; i < 20; i++) await tap(); };
+
+  it('applies the starting multiplier once, banks what it shows and rewards the new rank', async () => {
+    await start({ ...boss, vault_player_skills: JSON.stringify({ base_multiplier: 3 }) });
+    await win();
+    // 19 paid hits of 4 x 8 x 4, plus $250,000 x 8
+    expect(mockStore.vault_bank).toBe(String(1000 + 19 * 128 + 2000000));
+    expect(screen.getByText(`Transferred $${(19 * 128 + 2000000).toLocaleString()} to Bank`)).toBeTruthy();
+    expect(screen.getByText('RANK UP!')).toBeTruthy();
+    expect(mockStore.vault_diamonds).toBe('75'); // 50 for the boss, 25 for WHITE HAT
+  });
+
+  it('pays a fifth on a replay', async () => {
+    await start({ ...boss, stat_maxCombo: '20', vault_defeated_bosses: '["boss_mainframe"]' });
+    await win();
+    expect(mockStore.vault_bank).toBe(String(1000 + 19 * 16 + 50000));
+    expect(mockStore.vault_diamonds).toBe('10');
+  });
+
+  it('keeps the win screen when the player taps once more', async () => {
+    await start(boss);
+    await win();
+    await act(async () => { fireEvent(screen.getByTestId('vault-touch-area'), 'pressIn'); });
+    await settle();
+    expect(screen.getByText('THE MAINFRAME HAS FALLEN')).toBeTruthy();
+  });
+
+  it('offers power-ups, and RETRY restarts the same boss', async () => {
+    await start(boss);
+    expect(screen.getByText('ARSENAL')).toBeTruthy();
+    await missNext();
+    expect(screen.getByText(/THE MAINFRAME: 19 hits left/)).toBeTruthy();
+    await press('RETRY');
+    expect(screen.getByText(/20 HITS LEFT/)).toBeTruthy();
+  });
+});
+
+describe('mines', () => {
+  it('cost cash, 10 combo and half the multiplier', async () => {
+    await start();
+    await playTo(51);
+    expect(screen.getByText('x16 MULTIPLIER')).toBeTruthy();
+    jest.spyOn(Math, 'random').mockReturnValue(0.98); // puts the mine under the pointer
+    await missNext();
+    expect(screen.getByText('x8 MULTIPLIER')).toBeTruthy();
+    expect(screen.getByText('42')).toBeTruthy();
+  });
+
+  it('are explained the first time', async () => {
+    await start({ has_seen_mine_tutorial: '' });
+    await tap();
+    for (let i = 0; i < 80 && !screen.queryByText(/MINES AHEAD/); i++) {
+      if (screen.queryByText(/RISK IT/)) await press(/RISK IT/);
+      else await tap();
+    }
+    expect(screen.getByText(/MINES AHEAD/)).toBeTruthy();
+    expect(mockStore.has_seen_mine_tutorial).toBe('true');
+    await tap();
+    expect(screen.queryByText(/MINES AHEAD/)).toBeNull();
+    expect(screen.getByText('51')).toBeTruthy();
+  });
+});
+
+describe('navigation', () => {
+  const homeScreens = () => screen.getAllByTestId('vault-touch-area', { includeHiddenElements: true }).length;
+
+  it('keeps one home screen after several boss launches', async () => {
+    await start({ vault_unlocked_bosses: '["boss_mainframe"]' });
+    for (let i = 0; i < 2; i++) {
+      await act(async () => router.push('/bosses'));
+      await settle();
+      await press('INITIATE HACK');
+      expect(homeScreens()).toBe(1);
+      expect(screen.getByText(/20 HITS LEFT/)).toBeTruthy();
+    }
+  });
+
+  it('shows no old balance after a factory reset', async () => {
+    await start({ vault_bank: '777000' });
+    await act(async () => router.push('/settings'));
+    await settle();
+    await press(/FACTORY RESET/);
+    await press('CONFIRM RESET');
+    expect(homeScreens()).toBe(1);
+    expect(screen.queryByText('$777,000')).toBeNull();
+  });
+});

@@ -18,7 +18,7 @@ export default function TacticalArsenal({
   bagItem2Style,
   bagItem3Style
 }: any) {
-  if (gameState !== 'PLAYING') return null;
+  if (gameState !== 'PLAYING' && gameState !== 'BOSS_BATTLE') return null;
 
   return (
     <View style={styles.arsenalContainer} pointerEvents="box-none">

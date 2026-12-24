@@ -41,8 +41,11 @@ import {
   getCumulativeRankRewards,
   formatNumber,
   getRewardTier,
-  getSkillBonus
+  getSkillBonus,
+  getBossReward,
+  applyMineHit
 } from '../gameHelpers';
+import { pickTargetAngle, pickIsDiamond } from '../targetPicker';
 
 const { width } = Dimensions.get('window');
 const CIRCLE_SIZE = width * 0.7;
@@ -62,7 +65,6 @@ const MAX_DYNAMIC_ZONE_SIZE = 90;
 const DECOY_COMBO_THRESHOLD = 50;
 const DECOY_ZONE_SIZE = 18;
 const DECOY_MIN_SEPARATION_DEGREES = 58;
-const DECOY_CASH_PENALTY_FRACTION = 0.15;
 
 const normalizeAngle = (angle: number) => ((angle % 360) + 360) % 360;
 
@@ -156,6 +158,12 @@ export default function GameScreen() {
   const [bossHitsLeft, setBossHitsLeft] = useState(0);
   const [pendingBoss, setPendingBoss] = useState<Boss | null>(null);
 
+  const [hasSeenMineTutorial, setHasSeenMineTutorial] = useState(true);
+
+  // Refs, not state: a second press can arrive before the next render.
+  const runPaidRef = useRef(false);
+  const riskChoiceMadeRef = useRef(false);
+
   const isDynamicTargetActive = gameState === 'PLAYING' && combo >= DYNAMIC_COMBO_THRESHOLD;
   const isOverdrive = overdriveHitsLeft > 0;
   const isDecoyActive =
@@ -165,6 +173,16 @@ export default function GameScreen() {
     !isFirewallActive &&
     focusTapsLeft === 0 &&
     activeWorld.id !== 'zk_vault';
+
+  // Pause and explain the first time a mine appears. Combos that divide by 5 are skipped,
+  // because the risk screen may be about to open and would replace the explanation.
+  useEffect(() => {
+    if (isDecoyActive && !hasSeenMineTutorial && combo % 5 !== 0) {
+      setHasSeenMineTutorial(true);
+      SecureStore.setItemAsync(STORAGE_KEYS.mineTutorial, 'true');
+      setGameState('MINE_TUTORIAL');
+    }
+  }, [isDecoyActive, hasSeenMineTutorial, combo]);
 
   const computeActiveZoneSize = (targetCombo: number, targetZoneScale: number) => {
     const expanded = ZONE_SIZE * (1 + (zoneBonus / 100));
@@ -349,7 +367,9 @@ export default function GameScreen() {
   }, []);
 
   useEffect(() => {
-    if (pendingRevive) {
+    if (pendingRevive && runPaidRef.current) {
+      setPendingRevive(false);
+    } else if (pendingRevive) {
       setGameState('PLAYING');
       setHasRevivedThisRun(true);
       setPendingRevive(false);
@@ -404,23 +424,21 @@ export default function GameScreen() {
       const currentBank = savedBank ? Number(savedBank) : 0;
       const currentDiamonds = savedDiamonds ? Number(savedDiamonds) : 0;
 
-      if (savedBank) setBank(currentBank);
-      if (savedDiamonds) setDiamonds(currentDiamonds);
-      if (!tutSeen) setHasSeenDiamondTutorial(false);
+      const mineSeen = await SecureStore.getItemAsync(STORAGE_KEYS.mineTutorial);
+
+      // Always set a value, so nothing old stays on screen after a factory reset.
+      setBank(currentBank);
+      setDiamonds(currentDiamonds);
+      setHasSeenDiamondTutorial(!!tutSeen);
+      setHasSeenMineTutorial(!!mineSeen);
       setIntroStep(coreSeen === 'true' ? 3 : 0);
 
-      if (savedSkinId) {
-        const foundSkin = SKINS.find((s) => s.id === savedSkinId);
-        if (foundSkin) setActiveSkin(foundSkin);
-      }
-      if (savedWorldId) {
-        const foundWorld = WORLDS.find((w) => w.id === savedWorldId);
-        if (foundWorld) setActiveWorld(foundWorld);
-      }
+      setActiveSkin(SKINS.find((s) => s.id === savedSkinId) ?? SKINS[0]);
+      setActiveWorld(WORLDS.find((w) => w.id === savedWorldId) ?? WORLDS[0]);
 
-      if (savedMaxCombo) setLifetimeMaxCombo(Number(savedMaxCombo));
-      if (savedTotalHeists) setTotalHeists(Number(savedTotalHeists));
-      if (savedFirewallGames) setGamesSinceFirewall(Number(savedFirewallGames));
+      setLifetimeMaxCombo(savedMaxCombo ? Number(savedMaxCombo) : 0);
+      setTotalHeists(savedTotalHeists ? Number(savedTotalHeists) : 0);
+      setGamesSinceFirewall(savedFirewallGames ? Number(savedFirewallGames) : 0);
 
       setInventory(await getPowerUpInventory());
       setMissionBadge(await countClaimableMissions());
@@ -525,13 +543,12 @@ export default function GameScreen() {
   const randomizeTarget = (zoneSizeOverride?: number, comboOverride?: number) => {
     const effectiveZoneSize = zoneSizeOverride ?? activeZoneSize;
     const effectiveCombo = comboOverride ?? combo;
-    const safeSpan = Math.max(10, 360 - effectiveZoneSize);
-    const newAngle = Math.floor(Math.random() * safeSpan);
+    const newAngle = pickTargetAngle(effectiveZoneSize);
     setTargetAngle(newAngle);
     setDecoyAngle(computeSafeDecoyAngle(newAngle, effectiveZoneSize, effectiveCombo));
     
     const totalDiamondChance = DIAMOND_CHANCE + (diamondBonus / 100);
-    const isDiamond = activeWorld.id === 'diamond_world' ? true : (Math.random() < totalDiamondChance);
+    const isDiamond = activeWorld.id === 'diamond_world' ? true : pickIsDiamond(totalDiamondChance);
     setIsDiamondTarget(isDiamond);
 
     if (isDiamond && !hasSeenDiamondTutorial) {
@@ -567,6 +584,7 @@ export default function GameScreen() {
   const startGame = async () => {
     if (introStep !== null && introStep < 3) return;
     
+    runPaidRef.current = false;
     setGamesSinceAd(prev => prev + 1);
 
     cancelAnimation(rotation);
@@ -620,6 +638,8 @@ export default function GameScreen() {
   };
 
   const startBossBattle = (boss: Boss) => {
+    runPaidRef.current = false;
+    setStartRank(getHackerRank(totalHeists, lifetimeMaxCombo));
     setActiveBoss(boss);
     setBossHitsLeft(boss.targetHits);
     
@@ -720,6 +740,7 @@ export default function GameScreen() {
   };
 
   const enterRiskMode = async () => {
+    riskChoiceMadeRef.current = false;
     cancelAnimation(rotation);
     cancelAnimation(dynamicTargetOffset);
     closeInventory();
@@ -728,7 +749,27 @@ export default function GameScreen() {
     setGameState('RISK');
   };
 
+  const awardRankUp = (heists: number, maxCombo: number) => {
+    const finalRank = getHackerRank(heists, maxCombo);
+    if (finalRank === startRank) return;
+
+    const cumulative = getCumulativeRankRewards(startRank, finalRank);
+    if (cumulative.cash > 0) updateAndPersistBank(cumulative.cash);
+    if (cumulative.diamonds > 0) updateAndPersistDiamonds(cumulative.diamonds);
+
+    setRankUpModal({
+      rank: finalRank,
+      cashReward: cumulative.cash,
+      diamondReward: cumulative.diamonds
+    });
+    setStartRank(finalRank);
+    hapticNotification(Haptics.NotificationFeedbackType.Success);
+  };
+
   const handleCashOut = async () => {
+    if (riskChoiceMadeRef.current) return;
+    riskChoiceMadeRef.current = true;
+    runPaidRef.current = true;
     await dismissRiskTutorial();
     await hapticNotification(Haptics.NotificationFeedbackType.Success);
     pulseSuccess();
@@ -740,20 +781,7 @@ export default function GameScreen() {
     updateStatsRecord(STORAGE_KEYS.bestRunCash, score);
     updateStatsRecord(STORAGE_KEYS.bestRunDiamonds, runDiamondsEarned);
 
-    const finalRank = getHackerRank(newHeists, lifetimeMaxCombo);
-    if (finalRank !== startRank) {
-      const cumulative = getCumulativeRankRewards(startRank, finalRank);
-      if (cumulative.cash > 0) updateAndPersistBank(cumulative.cash);
-      if (cumulative.diamonds > 0) updateAndPersistDiamonds(cumulative.diamonds);
-      
-      setRankUpModal({ 
-        rank: finalRank, 
-        cashReward: cumulative.cash, 
-        diamondReward: cumulative.diamonds 
-      });
-      setStartRank(finalRank);
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    }
+    awardRankUp(newHeists, lifetimeMaxCombo);
     
     if (score >= 50000) {
       if (await StoreReview.hasAction()) StoreReview.requestReview();
@@ -769,6 +797,8 @@ export default function GameScreen() {
   };
 
   const handleRiskIt = async () => {
+    if (riskChoiceMadeRef.current) return;
+    riskChoiceMadeRef.current = true;
     await dismissRiskTutorial();
     await hapticImpact(Haptics.ImpactFeedbackStyle.Medium);
     const newMult = multiplier * 2;
@@ -787,11 +817,15 @@ export default function GameScreen() {
   };
 
   const processGameOver = async () => {
+    if (runPaidRef.current) return;
+    runPaidRef.current = true;
+
     resetDynamicTarget();
     if (gameState === 'BOSS_BATTLE') {
       setConsolationPrize(0);
       closeInventory();
       targetOpacity.value = 1; 
+      awardRankUp(totalHeists, lifetimeMaxCombo);
       setGameState('GAMEOVER');
       return; 
     }
@@ -806,20 +840,7 @@ export default function GameScreen() {
     updateStatsRecord(STORAGE_KEYS.bestRunCash, calculatedPrize);
     updateStatsRecord(STORAGE_KEYS.bestRunDiamonds, runDiamondsEarned);
 
-    const finalRank = getHackerRank(newHeists, lifetimeMaxCombo);
-    if (finalRank !== startRank) {
-      const cumulative = getCumulativeRankRewards(startRank, finalRank);
-      if (cumulative.cash > 0) updateAndPersistBank(cumulative.cash);
-      if (cumulative.diamonds > 0) updateAndPersistDiamonds(cumulative.diamonds);
-      
-      setRankUpModal({ 
-        rank: finalRank, 
-        cashReward: cumulative.cash, 
-        diamondReward: cumulative.diamonds 
-      });
-      setStartRank(finalRank);
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    }
+    awardRankUp(newHeists, lifetimeMaxCombo);
     
     closeInventory();
     targetOpacity.value = 1; 
@@ -833,10 +854,13 @@ export default function GameScreen() {
   };
 
   const handleTap = async () => {
-    if (gameState === 'START' || gameState === 'CASHED_OUT' || gameState === 'BOSS_DEFEATED') { await requestStartGame(); return; }
+    if (gameState === 'START' || gameState === 'CASHED_OUT') { await requestStartGame(); return; }
     if (gameState === 'TUTORIAL') { setGameState('PLAYING'); startRotation(getSpeedDuration(combo), 1); return; }
     
+    if (gameState === 'MINE_TUTORIAL') { setGameState('PLAYING'); startRotation(getSpeedDuration(combo), direction); return; }
+    
     if (gameState !== 'PLAYING' && gameState !== 'BOSS_BATTLE') return;
+    if (runPaidRef.current) return;
     
     if (isInventoryOpen) { closeInventory(); return; }
 
@@ -907,23 +931,26 @@ export default function GameScreen() {
           showFirewallWarning(`MEGA VAULT BREACHED!`);
           pulseSuccess();
           
-          const bonusCash = activeBoss.rewardCash * multiplier * startMultBonus;
-          const bonusDiamonds = activeBoss.rewardDiamonds;
-          
-          updateAndPersistBank(bonusCash);
-          updateAndPersistDiamonds(bonusDiamonds);
-          setScore(s => s + bonusCash);
-          setRunDiamondsEarned(d => d + bonusDiamonds);
+          runPaidRef.current = true;
+
+          const savedDefeated = await SecureStore.getItemAsync(STORAGE_KEYS.defeatedBosses);
+          const defeated: string[] = savedDefeated ? JSON.parse(savedDefeated) : [];
+          const isReplay = defeated.includes(activeBoss.id);
+          const reward = getBossReward(activeBoss, isReplay);
+          const bonusCash = reward.cash * multiplier;
+          const totalCash = score + bonusCash;
+
+          updateAndPersistBank(totalCash);
+          updateAndPersistDiamonds(reward.diamonds);
+          setScore(totalCash);
+          setRunDiamondsEarned(d => d + reward.diamonds);
           playScoreAnimation(bonusCash);
-          
-          SecureStore.getItemAsync(STORAGE_KEYS.defeatedBosses).then((savedDefeated) => {
-            const defeatedArr = savedDefeated ? JSON.parse(savedDefeated) : [];
-            if (!defeatedArr.includes(activeBoss.id)) {
-              defeatedArr.push(activeBoss.id);
-              SecureStore.setItemAsync(STORAGE_KEYS.defeatedBosses, JSON.stringify(defeatedArr));
-            }
-          });
-          
+
+          if (!isReplay) {
+            await SecureStore.setItemAsync(STORAGE_KEYS.defeatedBosses, JSON.stringify([...defeated, activeBoss.id]));
+          }
+          awardRankUp(totalHeists, Math.max(lifetimeMaxCombo, newCombo));
+
           setGameState('BOSS_DEFEATED');
           return;
         }
@@ -1033,15 +1060,14 @@ export default function GameScreen() {
       }
 
       flashMiss();
-      const penalty = Math.floor(score * DECOY_CASH_PENALTY_FRACTION);
-      if (penalty > 0) {
-        setScore((s) => Math.max(0, s - penalty));
-      }
-      setCombo(0);
+      const mine = applyMineHit(score, combo, multiplier, startMultBonus);
+      setScore(mine.score);
+      setCombo(mine.combo);
+      setMultiplier(mine.multiplier);
       setDynamicZoneScale(1);
-      showNearMiss(penalty > 0 ? `💣 MINE HIT! -$${formatNumber(penalty)}` : '💣 MINE HIT! COMBO RESET');
-      randomizeTarget(undefined, 0);
-      startRotation(getSpeedDuration(0), direction);
+      showNearMiss(mine.penalty > 0 ? `💣 MINE! -$${formatNumber(mine.penalty)}, MULTIPLIER HALVED` : '💣 MINE! MULTIPLIER HALVED');
+      randomizeTarget(undefined, mine.combo);
+      startRotation(getSpeedDuration(mine.combo), direction);
     } else {
       await hapticNotification(Haptics.NotificationFeedbackType.Error);
 
@@ -1073,9 +1099,9 @@ export default function GameScreen() {
   const strokeDasharray = `${(activeZoneSize / 360) * circumference} ${circumference}`;
   const strokeDashoffset = -(targetAngle / 360) * circumference;
   
-  const isDirectionWarning = gameState === 'PLAYING' && combo > 0 && (combo + 1) % 5 === 0;
+  const isDirectionWarning = (gameState === 'PLAYING' || gameState === 'BOSS_BATTLE') && combo > 0 && (combo + 1) % 5 === 0;
   
-  const canTapVault = ['PLAYING', 'START', 'CASHED_OUT', 'TUTORIAL', 'BOSS_BATTLE', 'BOSS_DEFEATED'].includes(gameState);
+  const canTapVault = ['PLAYING', 'START', 'CASHED_OUT', 'TUTORIAL', 'MINE_TUTORIAL', 'BOSS_BATTLE'].includes(gameState);
 
   return (
     <SafeAreaView style={[styles.safeArea, { backgroundColor: displayWorld.bg }]}>
@@ -1165,7 +1191,8 @@ export default function GameScreen() {
           handleCashOut={handleCashOut}
           handleRiskIt={handleRiskIt}
           processGameOver={processGameOver}
-          startGame={requestStartGame} 
+          startGame={gameState === 'GAMEOVER' && activeBoss ? () => startBossBattle(activeBoss) : requestStartGame}
+          bossHitsLeft={bossHitsLeft}
           handleShareResult={handleShareResult}
           onRevive={() => rewardedAd.show()}
           successPulseStyle={successPulseStyle}

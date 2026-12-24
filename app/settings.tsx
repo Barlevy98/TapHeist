@@ -35,7 +35,7 @@ export default function SettingsScreen() {
       await SecureStore.deleteItemAsync(key);
     }
     setShowResetWarning(false);
-    router.replace('/');
+    router.dismissTo('/');
   };
 
   const openPrivacyPolicy = () => {

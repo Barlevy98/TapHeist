@@ -6,7 +6,7 @@ import * as SecureStore from 'expo-secure-store';
 import * as Haptics from 'expo-haptics';
 
 import { BOSSES, Boss } from '../gamedata';
-import { STORAGE_KEYS, formatNumber } from '../gameHelpers';
+import { STORAGE_KEYS, formatNumber, getBossReward } from '../gameHelpers';
 
 export default function BossesScreen() {
   const router = useRouter();
@@ -70,7 +70,7 @@ export default function BossesScreen() {
   const handleStartBoss = async (boss: Boss) => {
     await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
     await SecureStore.setItemAsync(STORAGE_KEYS.pendingBossBattle, boss.id);
-    router.replace('/');
+    router.dismissTo('/');
   };
 
   return (
@@ -92,6 +92,7 @@ export default function BossesScreen() {
             const isUnlocked = unlockedBosses.includes(boss.id);
             const isDefeated = defeatedBosses.includes(boss.id);
             // V2.0 Linear Progression Logic: A boss is only available if the PREVIOUS boss was defeated.
+            const reward = getBossReward(boss, isDefeated);
             const isAvailableToUnlock = index === 0 || defeatedBosses.includes(BOSSES[index - 1].id);
 
             if (!isAvailableToUnlock) {
@@ -117,8 +118,8 @@ export default function BossesScreen() {
                 </View>
 
                 <View style={[styles.rewardsBox, { borderColor: isDefeated ? '#444' : '#00FF66' }]}>
-                  <Text style={[styles.rewardsLabel, { color: isDefeated ? '#888' : '#00FF66' }]}>BOUNTY REWARD:</Text>
-                  <Text style={[styles.rewardValue, { color: isDefeated ? '#888' : '#FFF' }]}>${formatNumber(boss.rewardCash)}  |  💎 {formatNumber(boss.rewardDiamonds)}</Text>
+                  <Text style={[styles.rewardsLabel, { color: isDefeated ? '#888' : '#00FF66' }]}>{isDefeated ? 'REPLAY REWARD:' : 'BOUNTY REWARD:'}</Text>
+                  <Text style={[styles.rewardValue, { color: isDefeated ? '#888' : '#FFF' }]}>${formatNumber(reward.cash)}  |  💎 {formatNumber(reward.diamonds)}</Text>
                 </View>
 
                 {isUnlocked ? (
