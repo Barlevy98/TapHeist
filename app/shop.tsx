@@ -8,6 +8,7 @@ import Svg, { Circle, Defs, LinearGradient, Stop, Rect, Path, Polygon } from 're
 
 import { RewardedAd, RewardedAdEventType, AdEventType, TestIds } from 'react-native-google-mobile-ads';
 
+import { retryAdLoads } from '../adRetry';
 import { SKINS, WORLDS, POWER_UPS, Skin, World, PowerUp } from '../gamedata';
 import { getNextUnlock, getPowerUpInventory, addPowerUp } from '../gameHelpers';
 
@@ -97,6 +98,8 @@ export default function ShopScreen() {
       unsubscribeClosed();
     };
   }, [pendingRewardId]);
+
+  useEffect(() => retryAdLoads(rewardedAd), []);
 
   const nextUnlock = getNextUnlock(bank, diamonds, unlockedSkins, unlockedWorlds);
 
