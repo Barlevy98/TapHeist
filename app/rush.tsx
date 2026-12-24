@@ -149,6 +149,7 @@ export default function RushScreen() {
               targetAngle={target.angle}
               zoneSize={target.zone}
               direction={target.direction}
+              nextChange={(run.hits + 1) % 5 === 0 ? 'reverse' : null}
               combo={run.streak}
               modeColor={COLORS.gold}
               lastHit={lastHit}

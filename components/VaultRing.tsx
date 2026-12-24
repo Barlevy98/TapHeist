@@ -7,6 +7,7 @@ import HitBurst from './HitBurst';
 import { PERFECT_PART } from '../gameHelpers';
 import { arcPath, polar, VaultBase, VaultHub, VaultWheel } from './VaultBody';
 import { BossArmor, BossHub, BossStatus } from './BossStage';
+import { ChangeCue } from './ChangeCue';
 import { COLORS, FONT, getVaultTheme } from '../theme';
 
 const HUB_PART = 0.35;
@@ -27,6 +28,7 @@ export default function VaultRing({
   lastHit = null,
   pointerAnimatedStyle,
   direction = 1,
+  nextChange = null,
   activeSkin,
   currentRewardTier,
   activeBoss,
@@ -145,6 +147,10 @@ export default function VaultRing({
                 return <Circle key={at} cx={x} cy={y} r={3.5} fill="#2A3038" stroke="#E9EDF2" strokeWidth={1} />;
               })}
             </>
+          )}
+
+          {nextChange && isRunning && (
+            <ChangeCue change={nextChange} direction={direction} center={c} r={radius - STROKE_WIDTH / 2 - 10} middle={targetAngle + zoneSize / 2} />
           )}
 
           {isDiamondTarget && isRunning && (
