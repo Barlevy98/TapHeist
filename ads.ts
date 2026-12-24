@@ -1,4 +1,5 @@
 import mobileAds, { InterstitialAd, MaxAdContentRating, RewardedAd } from 'react-native-google-mobile-ads';
+import { pauseMusic, resumeMusic } from './sound';
 
 export const GAMES_BETWEEN_ADS = 5;
 
@@ -24,4 +25,15 @@ export function prepareAds(): Promise<boolean> {
 
 export async function loadAd(ad: RewardedAd | InterstitialAd) {
   if ((await prepareAds()) && !ad.loaded) ad.load();
+}
+
+// The music stops for the ad. Whoever shows the ad calls resumeMusic when it closes.
+export async function showAd(ad: RewardedAd | InterstitialAd) {
+  pauseMusic();
+  try {
+    await ad.show();
+  } catch (e) {
+    resumeMusic();
+    throw e;
+  }
 }

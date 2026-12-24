@@ -8,6 +8,7 @@ import { BuyButton } from '../components/Price';
 import { Card, IconBox, Screen, TEXT } from '../components/Screen';
 import { SKILLS, Skill, SkillLevel } from '../gamedata';
 import { STORAGE_KEYS, getPlayerSkills, titleCase, upgradeSkillLevel } from '../gameHelpers';
+import { playSound } from '../sound';
 import { COLORS } from '../theme';
 
 export default function SkillsScreen() {
@@ -42,6 +43,7 @@ export default function SkillsScreen() {
     if (isCash) setBank(left); else setDiamonds(left);
     await SecureStore.setItemAsync(isCash ? STORAGE_KEYS.bank : STORAGE_KEYS.diamonds, left.toString());
 
+    playSound('buy');
     const newLevel = await upgradeSkillLevel(skill.id);
     setSkills(prev => ({ ...prev, [skill.id]: newLevel }));
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);

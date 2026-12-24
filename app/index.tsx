@@ -17,7 +17,7 @@ import { RewardedAd, RewardedAdEventType, InterstitialAd, AdEventType, TestIds }
 import * as StoreReview from 'expo-store-review';
 
 import { retryAdLoads } from '../adRetry';
-import { GAMES_BETWEEN_ADS, loadAd } from '../ads';
+import { GAMES_BETWEEN_ADS, loadAd, showAd } from '../ads';
 import GameHeader from '../components/GameHeader';
 import TacticalArsenal from '../components/TacticalArsenal';
 import GameUI from '../components/GameUI';
@@ -46,6 +46,7 @@ import {
   getBossReward,
   applyMineHit
 } from '../gameHelpers';
+import { playHit, playSound, resumeMusic, setMusicLevel } from '../sound';
 import { captureRef } from 'react-native-view-shot';
 import { WorldScene } from '../components/WorldScene';
 import VaultOpen, { getLootTier, VAULT_OPEN_MS } from '../components/VaultOpen';
@@ -368,6 +369,7 @@ export default function GameScreen() {
     const unsubscribeLoaded = rewardedAd.addAdEventListener(RewardedAdEventType.LOADED, () => setAdLoaded(true));
     const unsubscribeEarned = rewardedAd.addAdEventListener(RewardedAdEventType.EARNED_REWARD, () => setPendingRevive(true));
     const unsubscribeClosed = rewardedAd.addAdEventListener(AdEventType.CLOSED, () => {
+      resumeMusic();
       setAdLoaded(false);
       loadAd(rewardedAd);
     });
@@ -377,6 +379,7 @@ export default function GameScreen() {
     });
     
     const unsubInterstitialClosed = interstitialAd.addAdEventListener(AdEventType.CLOSED, () => {
+      resumeMusic();
       setInterstitialLoaded(false);
       setIsStartPending(true);
       loadAd(interstitialAd);
@@ -756,7 +759,7 @@ export default function GameScreen() {
     if (gamesSinceAd >= GAMES_BETWEEN_ADS && interstitialLoaded) {
       setGamesSinceAd(0);
       try {
-        await interstitialAd.show(); // the heist starts when the ad closes
+        await showAd(interstitialAd); // the heist starts when the ad closes
       } catch (e) {
         console.log('Ad did not open', e);
         await startGame();
@@ -828,6 +831,7 @@ export default function GameScreen() {
   };
 
   const enterRiskMode = async () => {
+    playSound('risk');
     riskChoiceMadeRef.current = false;
     cancelAnimation(rotation);
     cancelAnimation(dynamicTargetOffset);
@@ -879,6 +883,7 @@ export default function GameScreen() {
     winEndsAt.current = Date.now() + WIN_SHOW_MS;
     
     // The ad waits for the next heist, so it does not cover the open vault.
+    playSound('vault');
     setGameState('CASHED_OUT');
     setMissionBadge(await countClaimableMissions());
   };
@@ -886,6 +891,7 @@ export default function GameScreen() {
   const handleRiskIt = async () => {
     if (riskChoiceMadeRef.current) return;
     riskChoiceMadeRef.current = true;
+    playSound('riskit');
     await dismissRiskTutorial();
     await hapticImpact(Haptics.ImpactFeedbackStyle.Medium);
     const newMult = multiplier * 2;
@@ -951,6 +957,7 @@ export default function GameScreen() {
 
   const winBossFight = async (boss: Boss) => {
     runPaidRef.current = true;
+    playSound('bosswin');
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     pulseSuccess();
 
@@ -977,6 +984,7 @@ export default function GameScreen() {
     cancelJump();
 
     if (isHit && isTargetArmored) {
+      playSound('armor');
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
       flashHit();
       setIsTargetArmored(false);
@@ -1003,6 +1011,8 @@ export default function GameScreen() {
       updateStatsRecord(STORAGE_KEYS.weeklyMaxCombo, newCombo);
 
       const remaining = bossHitsLeft - 1;
+      const isNewPhase = getBossPhase(boss.targetHits, remaining) > getBossPhase(boss.targetHits, bossHitsLeft);
+      if (remaining > 0) { if (isNewPhase) playSound('phase'); else playHit(newCombo); }
       setBossHitsLeft(remaining);
       if (remaining <= 0) {
         await winBossFight(boss);
@@ -1016,7 +1026,7 @@ export default function GameScreen() {
       setScore((s) => s + BASE_REWARD * multiplier * (isDiamondTarget ? 1 : 4));
 
       const phase = getBossPhase(boss.targetHits, remaining);
-      if (phase > getBossPhase(boss.targetHits, bossHitsLeft)) {
+      if (isNewPhase) {
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
         showNearMiss(`PHASE ${phase + 1}`);
       }
@@ -1029,6 +1039,7 @@ export default function GameScreen() {
       return;
     }
 
+    playSound(isShieldActive ? 'shield' : 'miss');
     hapticNotification(Haptics.NotificationFeedbackType.Error);
     flashMiss();
 
@@ -1099,6 +1110,11 @@ export default function GameScreen() {
     const isDecoyHit = !isHit && isDecoyActive && decoyDiff <= (DECOY_ZONE_SIZE / 2) + HIT_BUFFER;
 
     if (isHit) {
+      const isOverdriveStart = overdriveHitsLeft === 0 && (combo + 1) % 40 === 0;
+      if (isOverdriveStart) playSound('overdrive');
+      else if (isDiamondTarget) playSound('diamond');
+      else playHit(combo + 1);
+
       let isEndingOverdrive = false;
 
       if (focusTapsLeft > 0) {
@@ -1214,6 +1230,7 @@ export default function GameScreen() {
       randomizeTarget(nextZoneSizeForNextTarget, newCombo);
       startRotation(nextDuration, nextDirection);
     } else if (isDecoyHit) {
+      playSound(isShieldActive ? 'shield' : 'mine');
       await hapticNotification(Haptics.NotificationFeedbackType.Error);
 
       if (isShieldActive) {
@@ -1238,6 +1255,7 @@ export default function GameScreen() {
       randomizeTarget(undefined, mine.combo);
       startRotation(getSpeedDuration(mine.combo), direction);
     } else {
+      playSound(isShieldActive ? 'shield' : 'miss');
       await hapticNotification(Haptics.NotificationFeedbackType.Error);
 
       if (isShieldActive) {
@@ -1273,6 +1291,13 @@ export default function GameScreen() {
       : isBossScene && activeBoss
         ? activeBoss.themeColor
         : isVaultLocked ? COLORS.danger : undefined;
+
+  // The music gets busier with the combo, and is calm everywhere else.
+  const isBusy = isOverdrive || combo >= 25 || (isFirewallActive && gameState === 'PLAYING');
+  const musicLevel = gameState === 'BOSS_BATTLE'
+    ? (activeBoss && getBossPhase(activeBoss.targetHits, bossHitsLeft) > 0 ? 2 : 1)
+    : gameState === 'PLAYING' ? (isBusy ? 2 : combo >= 10 ? 1 : 0) : 0;
+  useEffect(() => { setMusicLevel(musicLevel); }, [musicLevel]);
 
   const sceneColor = gameState === 'CASHED_OUT' ? COLORS.gold : modeColor;
 
@@ -1397,7 +1422,7 @@ export default function GameScreen() {
           startGame={gameState === 'GAMEOVER' && activeBoss ? () => startBossBattle(activeBoss) : requestStartGame}
           bossHitsLeft={bossHitsLeft}
           handleShareResult={handleShareResult}
-          onRevive={() => rewardedAd.show()}
+          onRevive={() => { showAd(rewardedAd).catch((e) => console.log('No ad', e)); }}
           successPulseStyle={successPulseStyle}
           introStep={introStep}
           advanceIntro={advanceIntro}

@@ -17,6 +17,7 @@ jest.mock('expo-secure-store', () => ({
   setItemAsync: jest.fn(),
 }));
 
+jest.mock('../sound', () => ({ playSound: () => {}, playHit: () => {}, resumeMusic: () => {}, getSoundSettings: () => ({ sound: true, music: true }), setSoundSetting: () => {} }));
 jest.mock('react-native-reanimated', () => require('react-native-reanimated/mock'));
 
 jest.mock('expo-haptics', () => ({

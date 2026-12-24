@@ -11,6 +11,7 @@ import { Icon } from '../components/Icon';
 import { BuyButton, Price } from '../components/Price';
 import { Card, Screen, TEXT } from '../components/Screen';
 import { BOSS_LIVES, BOSS_PHASES } from '../bossFight';
+import { playSound } from '../sound';
 import { COLORS, FONT, mixColors } from '../theme';
 import { STORAGE_KEYS, getBossReward, titleCase } from '../gameHelpers';
 
@@ -50,6 +51,7 @@ export default function BossesScreen() {
     if (isCash) setBank(left); else setDiamonds(left);
     await SecureStore.setItemAsync(isCash ? STORAGE_KEYS.bank : STORAGE_KEYS.diamonds, left.toString());
 
+    playSound('buy');
     const newUnlocked = [...unlockedBosses, boss.id];
     setUnlockedBosses(newUnlocked);
     await SecureStore.setItemAsync(STORAGE_KEYS.unlockedBosses, JSON.stringify(newUnlocked));

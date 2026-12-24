@@ -22,6 +22,17 @@ jest.mock('expo-haptics', () => ({
 }));
 jest.mock('react-native-view-shot', () => ({ captureRef: async () => 'file:///heist.png' }));
 jest.mock('expo-store-review', () => ({ hasAction: async () => false, requestReview: () => {} }));
+jest.mock('../sound', () => {
+  const played: string[] = [];
+  return {
+    played,
+    playSound: (name: string) => played.push(name),
+    playHit: (combo: number) => played.push(`hit ${combo}`),
+    setMusicLevel: (level: number) => played.push(`music ${level}`),
+    pauseMusic: () => played.push('pause music'), resumeMusic: () => played.push('resume music'),
+    getSoundSettings: () => ({ sound: true, music: true }), setSoundSetting: () => {},
+  };
+});
 jest.mock('react-native-reanimated', () => require('react-native-reanimated/mock'));
 jest.mock('react-native-google-mobile-ads', () => {
   const mockAds: any = { order: [] };
@@ -60,6 +71,8 @@ jest.mock('../targetPicker', () => ({
 import GameScreen from '../app/index';
 import BossesScreen from '../app/bosses';
 import SettingsScreen from '../app/settings';
+
+const mockPlayed: string[] = jest.requireMock('../sound').played;
 
 const { mockAds } = jest.requireMock('react-native-google-mobile-ads');
 
@@ -188,9 +201,25 @@ describe('ads', () => {
     await press('RETRY');
     expect(mockAds.interstitial.show).toHaveBeenCalledTimes(1);
     expect(screen.queryByText('Arsenal')).toBeNull();
+    expect(mockPlayed.pop()).toBe('pause music');
     await act(async () => { mockAds.interstitial.emit('closed'); });
     await settle();
+    expect(mockPlayed).toContain('resume music');
     expect(screen.getByText('Arsenal')).toBeTruthy();
+  });
+});
+
+describe('sound', () => {
+  it('plays a sound for every step of a heist', async () => {
+    await start();
+    mockPlayed.length = 0;
+    await tap();
+    for (let i = 0; i < 10; i++) await tap();
+    await press(/RISK IT/);
+    await missNext();
+    expect(mockPlayed.filter((name) => !name.startsWith('music'))).toEqual([
+      ...Array.from({ length: 10 }, (_, i) => `hit ${i + 1}`), 'risk', 'riskit', 'hit 11', 'miss',
+    ]);
   });
 });
 

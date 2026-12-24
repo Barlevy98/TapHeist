@@ -4,11 +4,12 @@ import { useFonts } from 'expo-font';
 import { ChakraPetch_500Medium, ChakraPetch_600SemiBold, ChakraPetch_700Bold } from '@expo-google-fonts/chakra-petch';
 import { useEffect } from 'react';
 import { prepareAds } from '../ads';
+import { prepareSound } from '../sound';
 
 export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts({ ChakraPetch_500Medium, ChakraPetch_600SemiBold, ChakraPetch_700Bold });
 
-  useEffect(() => { prepareAds(); }, []);
+  useEffect(() => { prepareAds(); prepareSound(); }, []);
 
   if (!fontsLoaded && !fontError) return null;
 

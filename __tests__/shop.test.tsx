@@ -16,6 +16,7 @@ jest.mock('expo-router', () => ({
   useRouter: () => ({ back: () => {} }),
   useFocusEffect: (effect: () => void) => require('react').useEffect(effect, [effect]),
 }));
+jest.mock('../sound', () => ({ playSound: () => {}, playHit: () => {}, resumeMusic: () => {}, getSoundSettings: () => ({ sound: true, music: true }), setSoundSetting: () => {} }));
 jest.mock('react-native-reanimated', () => require('react-native-reanimated/mock'));
 jest.mock('react-native-google-mobile-ads', () => ({
   RewardedAd: { createForAdRequest: () => ({ loaded: false, addAdEventListener: () => () => {} }) },

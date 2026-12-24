@@ -9,6 +9,7 @@ import Constants from 'expo-constants';
 import { Button } from '../components/Button';
 import { Icon, IconName } from '../components/Icon';
 import { Card, Popup, Screen, TEXT } from '../components/Screen';
+import { getSoundSettings, setSoundSetting } from '../sound';
 import { COLORS } from '../theme';
 
 const SUPPORT_EMAIL = 'fixra.partners@gmail.com';
@@ -18,6 +19,7 @@ export default function SettingsScreen() {
   const router = useRouter();
   const [showResetWarning, setShowResetWarning] = useState(false);
   const [hapticsOn, setHapticsOn] = useState(true);
+  const [audio, setAudio] = useState(getSoundSettings);
 
   useFocusEffect(
     useCallback(() => {
@@ -32,12 +34,21 @@ export default function SettingsScreen() {
     if (value) await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
   };
 
+  const toggleAudio = async (kind: 'sound' | 'music', isOn: boolean) => {
+    setSoundSetting(kind, isOn);
+    setAudio(getSoundSettings());
+    await SecureStore.setItemAsync(kind === 'sound' ? STORAGE_KEYS.soundEnabled : STORAGE_KEYS.musicEnabled, isOn ? 'true' : 'false');
+  };
+
   const handleHardReset = async () => {
     await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     const keys = Object.values(STORAGE_KEYS);
     for (const key of keys) {
       await SecureStore.deleteItemAsync(key);
     }
+    setHapticsEnabledCache(true);
+    setSoundSetting('sound', true);
+    setSoundSetting('music', true);
     setShowResetWarning(false);
     router.dismissTo('/');
   };
@@ -67,6 +78,11 @@ export default function SettingsScreen() {
     Linking.openURL(`mailto:${SUPPORT_EMAIL}?subject=Tap%20Heist%20Support`);
   };
 
+  const switches: { icon: IconName; label: string; isOn: boolean; onChange: (isOn: boolean) => void }[] = [
+    { icon: 'sound', label: 'Sounds', isOn: audio.sound, onChange: (isOn) => toggleAudio('sound', isOn) },
+    { icon: 'music', label: 'Music', isOn: audio.music, onChange: (isOn) => toggleAudio('music', isOn) },
+    { icon: 'haptics', label: 'Vibration', isOn: hapticsOn, onChange: toggleHaptics },
+  ];
   const links: { icon: IconName; label: string; onPress: () => void }[] = [
     { icon: 'star', label: 'Rate the game', onPress: requestReview },
     { icon: 'mail', label: 'Contact us', onPress: openSupport },
@@ -76,11 +92,13 @@ export default function SettingsScreen() {
   return (
     <Screen title="Settings">
       <View style={styles.list}>
-        <Card style={styles.row}>
-          <Icon name="haptics" color={COLORS.text} size={24} />
-          <Text style={styles.label}>Vibration</Text>
-          <Switch accessibilityLabel="Vibration" value={hapticsOn} onValueChange={toggleHaptics} trackColor={{ false: COLORS.raised, true: COLORS.target }} />
-        </Card>
+        {switches.map(({ icon, label, isOn, onChange }) => (
+          <Card key={label} style={styles.row}>
+            <Icon name={icon} color={COLORS.text} size={24} />
+            <Text style={styles.label}>{label}</Text>
+            <Switch accessibilityLabel={label} value={isOn} onValueChange={onChange} trackColor={{ false: COLORS.raised, true: COLORS.target }} />
+          </Card>
+        ))}
         {links.map(({ icon, label, onPress }) => (
           <TouchableOpacity key={label} accessibilityRole="button" onPress={onPress}>
             <Card style={styles.row}>
