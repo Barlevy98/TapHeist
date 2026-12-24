@@ -59,6 +59,7 @@ import {
   applyMineHit
 } from '../gameHelpers';
 import { playHit, playSound, resumeMusic, setMusicLevel } from '../sound';
+import { syncGameCenter } from '../gameCenter';
 import { getDailyNumber, loadDaily } from '../dailyVault';
 import { askForReview, canAskForReview, GoodMoment } from '../reviewPrompt';
 import { getWorldEasing, repeatHistory } from '../worldRules';
@@ -935,7 +936,7 @@ export default function GameScreen() {
     setTotalHeists(newHeists);
     await incrementWeeklyHeists();
     
-    updateStatsRecord(STORAGE_KEYS.bestRunCash, score);
+    await updateStatsRecord(STORAGE_KEYS.bestRunCash, score);
     updateStatsRecord(STORAGE_KEYS.bestRunDiamonds, runDiamondsEarned);
 
     awardRankUp(newHeists, lifetimeMaxCombo, WIN_SHOW_MS);
@@ -943,6 +944,7 @@ export default function GameScreen() {
     const isNewBest = bestComboAtStart.current >= PRACTICE_HITS && lifetimeMaxCombo > bestComboAtStart.current;
     if (isNewBest && getHackerRank(newHeists, lifetimeMaxCombo) === startRank) await planReview('new best combo');
     endFirstHeist();
+    syncGameCenter();
 
     setIsWinSkipped(false);
     winEndsAt.current = Date.now() + WIN_SHOW_MS;
@@ -1009,11 +1011,12 @@ export default function GameScreen() {
     setTotalHeists(newHeists);
     await incrementWeeklyHeists();
     
-    updateStatsRecord(STORAGE_KEYS.bestRunCash, calculatedPrize);
+    await updateStatsRecord(STORAGE_KEYS.bestRunCash, calculatedPrize);
     updateStatsRecord(STORAGE_KEYS.bestRunDiamonds, runDiamondsEarned);
 
     awardRankUp(newHeists, lifetimeMaxCombo);
     endFirstHeist();
+    syncGameCenter();
     
     closeInventory();
     targetOpacity.value = 1; 
@@ -1044,6 +1047,7 @@ export default function GameScreen() {
       await SecureStore.setItemAsync(STORAGE_KEYS.defeatedBosses, JSON.stringify([...defeated, boss.id]));
     }
     const bestCombo = Math.max(lifetimeMaxCombo, combo + 1);
+    syncGameCenter();
     if (!isReplay && getHackerRank(totalHeists, bestCombo) === startRank) await planReview('first boss win');
     awardRankUp(totalHeists, bestCombo, WIN_SHOW_MS);
     closeInventory();
