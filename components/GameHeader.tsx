@@ -3,7 +3,8 @@ import { StyleSheet, Text, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import Svg, { Path, Polygon } from 'react-native-svg';
 import { formatNumber } from '../gameHelpers';
-import { COLORS, FONT, isLightColor } from '../theme';
+import { BOSS_LIVES, BOSS_PHASES, getBossPhase } from '../bossFight';
+import { COLORS, FONT, isLightColor, mixColors } from '../theme';
 
 const DiamondSvg = ({ color, size = 18 }: { color: string, size?: number }) => (
   <Svg viewBox="0 0 24 24" width={size} height={size}>
@@ -33,26 +34,24 @@ export default function GameHeader({
   runDiamondsEarned,
   currentRewardTier,
   activeBoss,
-  bossHitsLeft
+  bossHitsLeft,
+  bossLives = 0
 }: any) {
 
   const displayColor = currentRewardTier?.isBlack ? '#F1ECFF' : currentRewardTier?.color || COLORS.diamond;
-  const isBossFight = gameState === 'BOSS_BATTLE';
-  const isRunVisible = ['PLAYING', 'RISK', 'GAMEOVER', 'REVIVE_OFFER', 'BOSS_BATTLE', 'MINE_TUTORIAL'].includes(gameState);
+  const isBossFight = !!activeBoss && ['BOSS_BATTLE', 'GAMEOVER'].includes(gameState);
+  const isRunVisible = ['PLAYING', 'RISK', 'GAMEOVER', 'REVIVE_OFFER', 'MINE_TUTORIAL'].includes(gameState);
   const isDiamondWorld = activeWorld.id === 'diamond_world';
   const isLight = isLightColor(activeWorld.bg);
   const textColor = isLight ? '#1C1C1E' : '#FFFFFF';
-  
-  // Calculate Boss Health Percentage
-  const bossHealthPercent = activeBoss ? Math.max(0, (bossHitsLeft / activeBoss.targetHits) * 100) : 100;
 
   return (
     <>
-      {isRunVisible ? (
-        <View style={[styles.runHeader, isBossFight && { top: 8 }]} pointerEvents="none">
+      {isRunVisible && !isBossFight ? (
+        <View style={styles.runHeader} pointerEvents="none">
           <View style={styles.row}>
             {isDiamondWorld && <DiamondSvg color={activeWorld.textPrimary} size={30} />}
-            <Text style={[styles.scoreText, { color: textColor }, isBossFight && { fontSize: 30 }]} numberOfLines={1}>
+            <Text style={[styles.scoreText, { color: textColor }]} numberOfLines={1}>
               {isDiamondWorld ? ` ${formatNumber(runDiamondsEarned)}` : `$${formatNumber(score)}`}
             </Text>
             <Animated.View style={[styles.floatingScoreContainer, floatingScoreStyle]}>
@@ -68,7 +67,7 @@ export default function GameHeader({
             </View>
           )}
         </View>
-      ) : (
+      ) : !isBossFight && (
         <View style={styles.header} pointerEvents="none">
           <Text style={[styles.bankText, { color: textColor }]} numberOfLines={1}>${formatNumber(bank)}</Text>
           <View style={styles.row}>
@@ -78,13 +77,18 @@ export default function GameHeader({
         </View>
       )}
 
-      {/* V2.0 Premium Boss Health Bar UI */}
-      {gameState === 'BOSS_BATTLE' && activeBoss && (
-        <View style={styles.bossHealthContainer} pointerEvents="none">
-          <Text style={[styles.bossName, { color: activeBoss.themeColor, textShadowColor: activeBoss.themeColor }]}>{activeBoss.name}</Text>
-          <Text style={styles.bossHitsText}>SYSTEM INTEGRITY: {bossHitsLeft} HITS LEFT</Text>
-          <View style={[styles.healthBarBg, { borderColor: activeBoss.themeColor }]}>
-            <View style={[styles.healthBarFill, { width: `${bossHealthPercent}%`, backgroundColor: activeBoss.themeColor, shadowColor: activeBoss.themeColor, shadowOpacity: 0.8, shadowRadius: 8 }]} />
+      {isBossFight && (
+        <View style={styles.bossHeader} pointerEvents="none">
+          <Text style={styles.bossName}>{activeBoss.name}</Text>
+          <Text style={[styles.bossPhase, { color: mixColors(activeBoss.themeColor, '#FFFFFF', 0.45) }]}>
+            Phase {getBossPhase(activeBoss.targetHits, bossHitsLeft) + 1} of {BOSS_PHASES}
+          </Text>
+          <View style={[styles.row, { gap: 8 }]} accessible accessibilityLabel={`${bossLives} lives left`}>
+            {Array.from({ length: BOSS_LIVES }, (_, i) => (
+              <Svg key={i} width={18} height={18} viewBox="0 0 24 24">
+                <Path d="M12 21C5 15 2 11 2 7.5A5 5 0 0 1 12 6A5 5 0 0 1 22 7.5C22 11 19 15 12 21Z" fill={i < bossLives ? '#FFFFFF' : 'none'} stroke="#FFFFFF" strokeOpacity={i < bossLives ? 1 : 0.35} strokeWidth={2} />
+              </Svg>
+            ))}
           </View>
         </View>
       )}
@@ -119,7 +123,7 @@ export default function GameHeader({
 
       {/* Warnings & Notifications (Combo moved to VaultRing) */}
       {(gameState === 'PLAYING' || gameState === 'BOSS_BATTLE') && (isDirectionWarning || nearMissText) && (
-        <View style={[styles.notificationsContainer, gameState === 'BOSS_BATTLE' && { top: 180 }]}>
+        <View style={styles.notificationsContainer}>
           {isDirectionWarning && <Text style={styles.warningText}>Reversing next</Text>}
           {nearMissText && <Text style={styles.nearMissText}>{nearMissText}</Text>}
         </View>
@@ -141,11 +145,9 @@ const styles = StyleSheet.create({
   multiplierText: { color: '#1C1400', fontFamily: FONT.bold, fontSize: 17 },
 
   // V2.0 Boss Styles
-  bossHealthContainer: { position: 'absolute', top: 88, width: '100%', alignItems: 'center', zIndex: 5 },
-  bossName: { fontSize: 24, fontFamily: FONT.bold, letterSpacing: 3, textShadowRadius: 15, textShadowOffset: { width: 0, height: 0 } },
-  bossHitsText: { color: '#FFF', fontSize: 11, fontFamily: FONT.semibold, marginTop: 4, marginBottom: 8, letterSpacing: 2 },
-  healthBarBg: { width: '65%', height: 14, backgroundColor: 'rgba(0,0,0,0.9)', borderWidth: 1.5, borderRadius: 8, overflow: 'hidden' },
-  healthBarFill: { height: '100%' },
+  bossHeader: { position: 'absolute', top: 20, width: '100%', alignItems: 'center', zIndex: 5 },
+  bossName: { color: '#FFFFFF', fontSize: 32, fontFamily: FONT.bold, letterSpacing: 1 },
+  bossPhase: { fontSize: 15, fontFamily: FONT.medium, marginBottom: 6 },
 
   activeBoostsHud: { position: 'absolute', top: 150, right: 30, alignItems: 'flex-end', gap: 10, zIndex: 15 },
   miniBoostIcon: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(10,10,15,0.85)', padding: 8, borderRadius: 12, borderWidth: 1.5, shadowOffset: { width: 0, height: 0 }, shadowOpacity: 0.8, shadowRadius: 8 },

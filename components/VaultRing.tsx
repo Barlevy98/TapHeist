@@ -4,9 +4,11 @@ import Animated, { useSharedValue, useAnimatedStyle, withTiming, withSequence, E
 import Svg, { Circle, Polygon, Path, Defs, LinearGradient, Stop, Rect, G } from 'react-native-svg';
 import { GradientPointer } from './GradientPointer';
 import { arcPath, polar, VaultBase, VaultHub, VaultWheel } from './VaultBody';
+import { BossArmor, BossHub, BossStatus } from './BossStage';
 import { COLORS, FONT, getVaultTheme, luminance } from '../theme';
 
 const HUB_SIZE = 96;
+const BOSS_HUB_PART = 0.57;
 const TRAIL_STEPS = 10;
 const TRAIL_STEP_DEGREES = 4;
 
@@ -27,6 +29,9 @@ export default function VaultRing({
   activeSkin,
   currentRewardTier,
   activeBoss,
+  bossHitsLeft = 0,
+  isTargetArmored = false,
+  fakeAngles = [],
   combo,
   riskInterval = 10,
   modeColor,
@@ -43,7 +48,7 @@ export default function VaultRing({
   const diamondColor = isBlack ? '#F1ECFF' : currentRewardTier?.color || COLORS.diamond;
 
   let targetColor = COLORS.target;
-  if (gameState === 'BOSS_BATTLE' && activeBoss) targetColor = '#FFFFFF';
+  if (activeBoss) targetColor = isTargetArmored ? '#8E97A3' : '#FFFFFF';
   else if (isDiamondTarget) targetColor = diamondColor;
 
   const comboScale = useSharedValue(1);
@@ -63,10 +68,7 @@ export default function VaultRing({
   const wheelStyle = useAnimatedStyle(() => ({ transform: [{ rotate: `${wheelTurn.value}deg` }] }));
 
   const isDynamicPlaying = gameState === 'PLAYING' && combo >= 60;
-  const ringTargetAnimatedStyle =
-    gameState === 'BOSS_BATTLE'
-      ? {}
-      : [targetOpacityStyle, isDynamicPlaying && targetOffsetStyle ? targetOffsetStyle : null];
+  const ringTargetAnimatedStyle = [targetOpacityStyle, isDynamicPlaying && targetOffsetStyle ? targetOffsetStyle : null];
 
   // The canvas is larger than the ring, so the rim, bolts and glow are not cut off.
   const canvas = CIRCLE_SIZE * 1.62;
@@ -76,7 +78,7 @@ export default function VaultRing({
   const [markerX, markerY] = polar(c, radius, targetAngle + zoneSize / 2);
 
   // Bolts close as the next risk choice gets near.
-  const boltsLocked = combo > 0 ? Math.ceil(((((combo - 1) % riskInterval) + 1) / riskInterval) * 8) : 0;
+  const boltsLocked = combo > 0 && !activeBoss ? Math.ceil(((((combo - 1) % riskInterval) + 1) / riskInterval) * 8) : 0;
 
   const wheelSize = (radius - STROKE_WIDTH / 2) * 1.52;
   const outline = luminance(activeSkin.color) < 0.05 ? '#E9EDF2' : 'none';
@@ -86,6 +88,23 @@ export default function VaultRing({
       <View style={layer} pointerEvents="none">
         <VaultBase canvas={canvas} circleSize={CIRCLE_SIZE} trackRadius={radius} trackWidth={STROKE_WIDTH} theme={theme} boltsLocked={boltsLocked} />
       </View>
+
+      {activeBoss && (
+        <View style={layer} pointerEvents="none">
+          <BossArmor boss={activeBoss} hitsLeft={bossHitsLeft} canvas={canvas} r={CIRCLE_SIZE / 2 + 32} />
+        </View>
+      )}
+
+      {gameState === 'BOSS_BATTLE' && fakeAngles.length > 0 && (
+        <Svg width={canvas} height={canvas} style={layer} pointerEvents="none">
+          {fakeAngles.map((from: number) => (
+            <G key={from}>
+              <Path d={arcPath(c, radius, from, from + zoneSize)} stroke="#FFFFFF" strokeWidth={STROKE_WIDTH - 3} fill="none" />
+              <Path d={arcPath(c, radius, from + 1.6, from + zoneSize - 1.6)} stroke={theme.track} strokeWidth={STROKE_WIDTH - 10} fill="none" />
+            </G>
+          ))}
+        </Svg>
+      )}
 
       {isDecoyActive && (
         <Svg width={canvas} height={canvas} style={layer} pointerEvents="none">
@@ -103,6 +122,16 @@ export default function VaultRing({
           <Path d={arcPath(c, radius, targetAngle, targetEnd)} stroke={targetColor} strokeWidth={STROKE_WIDTH - 3} fill="none" />
           <Path d={arcPath(c, radius + 6, targetAngle + 1, targetEnd - 1)} stroke="#FFFFFF" strokeOpacity={0.6} strokeWidth={2} fill="none" />
 
+          {isTargetArmored && (
+            <>
+              <Path d={arcPath(c, radius - 7, targetAngle + 1, targetEnd - 1)} stroke="#3C434D" strokeWidth={4} fill="none" />
+              {[0.14, 0.86].map((at) => {
+                const [x, y] = polar(c, radius, targetAngle + zoneSize * at);
+                return <Circle key={at} cx={x} cy={y} r={3.5} fill="#2A3038" stroke="#E9EDF2" strokeWidth={1} />;
+              })}
+            </>
+          )}
+
           {isDiamondTarget && isRunning && (
             <G x={markerX} y={markerY} rotation={targetAngle + zoneSize / 2}>
               <Path d="M -7 -7 L 7 -7 L 11 -1 L 0 11 L -11 -1 Z" fill={isBlack ? '#0A0A0A' : '#06222B'} stroke="#FFFFFF" strokeWidth={1.5} />
@@ -113,9 +142,11 @@ export default function VaultRing({
 
       <Animated.View pointerEvents="none" style={[styles.hitFlashRing, { width: CIRCLE_SIZE, height: CIRCLE_SIZE, borderRadius: CIRCLE_SIZE / 2, borderWidth: STROKE_WIDTH, borderColor: targetColor }, hitFlashStyle]} />
 
-      <Animated.View style={[styles.layer, wheelStyle]} pointerEvents="none">
-        <VaultWheel size={wheelSize} theme={theme} />
-      </Animated.View>
+      {!activeBoss && (
+        <Animated.View style={[styles.layer, wheelStyle]} pointerEvents="none">
+          <VaultWheel size={wheelSize} theme={theme} />
+        </Animated.View>
+      )}
 
       <Animated.View style={[styles.pointerContainer, pointerAnimatedStyle, { width: CIRCLE_SIZE, height: CIRCLE_SIZE }]}>
         {isRunning && (
@@ -183,13 +214,19 @@ export default function VaultRing({
       </Animated.View>
 
       <View style={[styles.layer, styles.hub]} pointerEvents="none">
-        <VaultHub size={HUB_SIZE} theme={theme} capped={!(isRunning && combo > 0)} />
-        {isRunning && combo > 0 && (
+        {activeBoss ? (
+          <BossHub key={activeBoss.id} boss={activeBoss} hitsLeft={bossHitsLeft} defeated={gameState === 'BOSS_DEFEATED'} size={CIRCLE_SIZE * BOSS_HUB_PART} theme={theme} watchStyle={pointerAnimatedStyle} />
+        ) : (
+          <VaultHub size={HUB_SIZE} theme={theme} capped={!(isRunning && combo > 0)} />
+        )}
+        {!activeBoss && isRunning && combo > 0 && (
           <Animated.View style={[styles.layer, comboAnimatedStyle]}>
             <Text style={[styles.comboNumber, combo > 99 && { fontSize: 32 }]}>{combo}</Text>
           </Animated.View>
         )}
       </View>
+
+      {gameState === 'BOSS_BATTLE' && activeBoss && <BossStatus boss={activeBoss} hitsLeft={bossHitsLeft} />}
 
       {isRunning && isOverdrive && (
         <View style={styles.overdriveContainer} pointerEvents="none">

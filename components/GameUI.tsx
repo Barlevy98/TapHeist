@@ -3,6 +3,8 @@ import { StyleSheet, Text, View, TouchableOpacity } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { useRouter } from 'expo-router';
 import { CORE_TUTORIAL_STEPS, formatNumber } from '../gameHelpers';
+import { SKINS } from '../gamedata';
+import { BOSS_PHASES, getBossPhase } from '../bossFight';
 import { FONT, isLightColor } from '../theme';
 
 export default function GameUI({
@@ -48,6 +50,8 @@ export default function GameUI({
     const timer = setTimeout(() => setBossWinReady(true), 1000);
     return () => { clearTimeout(timer); setBossWinReady(false); };
   }, [gameState]);
+
+  const trophy = activeBoss && SKINS.find((s) => s.bossId === activeBoss.id);
 
   // Light worlds need dark buttons
   const isLightWorld = isLightColor(activeWorld.bg ?? '#050505');
@@ -165,10 +169,11 @@ export default function GameUI({
 
         {gameState === 'BOSS_DEFEATED' && activeBoss && (
           <Animated.View style={[styles.gameOverContainer, successPulseStyle]}>
-            <Text style={[styles.successText, { color: activeBoss.themeColor, fontSize: 30 }]}>SYSTEM COMPROMISED</Text>
+            <Text style={[styles.successText, { color: activeBoss.themeColor }]}>SYSTEM COMPROMISED</Text>
             <Text style={[styles.scrappedText, { color: '#FFF' }]}>{activeBoss.name} HAS FALLEN</Text>
             <Text style={[styles.finalScoreText, { color: activeBoss.themeColor }]} numberOfLines={1}>Secured 💎 {formatNumber(runDiamondsEarned)} to Vault</Text>
             <Text style={[styles.finalScoreText, { color: activeBoss.themeColor }]} numberOfLines={1}>Transferred ${formatNumber(score)} to Bank</Text>
+            {trophy && <Text style={styles.scrappedText}>Trophy pointer {trophy.name} is in the shop</Text>}
             <TouchableOpacity disabled={!bossWinReady} onPress={() => setGameState('START')} style={[styles.retryButton, { backgroundColor: activeBoss.themeColor, marginTop: 15, opacity: bossWinReady ? 1 : 0.4 }]}><Text style={[styles.retryButtonText, { color: '#000' }]}>RETURN TO MENU</Text></TouchableOpacity>
           </Animated.View>
         )}
@@ -193,7 +198,7 @@ export default function GameUI({
           <View style={styles.gameOverContainer}>
             <Text style={styles.gameOverText}>SYSTEM LOCKED</Text>
             {activeBoss ? (
-              <Text style={styles.scrappedText} numberOfLines={1}>{activeBoss.name}: {bossHitsLeft} hits left</Text>
+              <Text style={styles.scrappedText} numberOfLines={1}>{activeBoss.name}: phase {getBossPhase(activeBoss.targetHits, bossHitsLeft) + 1} of {BOSS_PHASES}, {bossHitsLeft} hits left</Text>
             ) : activeWorld.id === 'diamond_world' ? (
               <Text style={[styles.scrappedText, { color: '#00FFFF' }]} numberOfLines={1}>Kept 100% of mined gems: 💎 {formatNumber(runDiamondsEarned)}</Text>
             ) : (
