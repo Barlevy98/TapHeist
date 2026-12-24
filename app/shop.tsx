@@ -10,6 +10,7 @@ import { RewardedAd, RewardedAdEventType, AdEventType, TestIds } from 'react-nat
 
 import { retryAdLoads } from '../adRetry';
 import { loadAd } from '../ads';
+import { WorldThumb } from '../components/WorldScene';
 import { BOSSES, SKINS, WORLDS, POWER_UPS, Skin, World, PowerUp } from '../gamedata';
 import { getNextUnlock, getPowerUpInventory, addPowerUp } from '../gameHelpers';
 
@@ -256,6 +257,29 @@ export default function ShopScreen() {
     }
   };
 
+  const renderWorld = (world: World) => {
+    const isUnlocked = unlockedWorlds.includes(world.id);
+    const isEquipped = equippedWorld === world.id;
+    
+    return (
+      <TouchableOpacity key={world.id} style={[styles.shopItem, isEquipped && { borderColor: world.textPrimary, backgroundColor: 'rgba(255,255,255,0.05)' }]} onPress={() => handlePurchase(world, 'world')}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}>
+          <View style={{ marginRight: 14 }}><WorldThumb worldId={world.id} size={60} /></View>
+          <View style={{ flex: 1, paddingRight: 10 }}>
+            <Text style={styles.itemName} numberOfLines={1} adjustsFontSizeToFit>{world.name}</Text>
+            <Text style={styles.itemSpecs}>{world.trait}</Text>
+          </View>
+        </View>
+        <View style={{ alignItems: 'flex-end', minWidth: 60 }}>
+          {isEquipped ? <Text style={[styles.itemStatus, { color: world.textPrimary }]}>EQUIPPED</Text> : 
+           isUnlocked ? <Text style={[styles.itemStatus, { color: '#FFF' }]}>EQUIP</Text> : 
+           world.currency === 'diamond' ? <Text style={[styles.itemStatus, { color: '#00FFFF' }]}>💎 {world.price.toLocaleString()}</Text> :
+           <Text style={[styles.itemStatus, { color: '#00FF66' }]}>${world.price.toLocaleString()}</Text>}
+        </View>
+      </TouchableOpacity>
+    );
+  };
+
   const renderSkin = (skin: Skin) => {
     const isUnlocked = ownsSkin(skin);
     const trophyOf = BOSSES.find((b) => b.id === skin.bossId);
@@ -345,55 +369,11 @@ export default function ShopScreen() {
 
           {activeTab === 'worlds' && (
             <>
-              {WORLDS.filter(w => w.currency === 'cash').map((world) => {
-                const isUnlocked = unlockedWorlds.includes(world.id);
-                const isEquipped = equippedWorld === world.id;
-                
-                return (
-                  <TouchableOpacity key={world.id} style={[styles.shopItem, isEquipped && { borderColor: world.textPrimary, backgroundColor: 'rgba(255,255,255,0.05)' }]} onPress={() => handlePurchase(world, 'world')}>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}>
-                      <View style={[styles.colorPreviewContainer, { shadowColor: world.textPrimary }]}>
-                        <View style={{ width: 20, height: 20, borderRadius: 10, backgroundColor: world.bg, borderColor: world.textPrimary, borderWidth: 1 }} />
-                      </View>
-                      <View style={{ flex: 1, paddingRight: 10 }}>
-                        <Text style={styles.itemName} numberOfLines={1} adjustsFontSizeToFit>{world.name}</Text>
-                        <Text style={styles.itemSpecs}>{world.trait}</Text>
-                      </View>
-                    </View>
-                    <View style={{ alignItems: 'flex-end', minWidth: 60 }}>
-                      {isEquipped ? <Text style={[styles.itemStatus, { color: world.textPrimary }]}>EQUIPPED</Text> : 
-                       isUnlocked ? <Text style={[styles.itemStatus, { color: '#FFF' }]}>EQUIP</Text> : 
-                       <Text style={[styles.itemStatus, { color: '#00FF66' }]}>${world.price.toLocaleString()}</Text>}
-                    </View>
-                  </TouchableOpacity>
-                );
-              })}
-              
+              {WORLDS.filter(w => w.currency === 'cash').map(renderWorld)}
+
               <Text style={styles.categoryDivider}>--- PREMIUM WORLDS ---</Text>
 
-              {WORLDS.filter(w => w.currency === 'diamond').map((world) => {
-                const isUnlocked = unlockedWorlds.includes(world.id);
-                const isEquipped = equippedWorld === world.id;
-                
-                return (
-                  <TouchableOpacity key={world.id} style={[styles.shopItem, isEquipped && { borderColor: world.textPrimary, backgroundColor: 'rgba(255,255,255,0.05)' }]} onPress={() => handlePurchase(world, 'world')}>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}>
-                      <View style={[styles.colorPreviewContainer, { shadowColor: world.textPrimary }]}>
-                        <View style={{ width: 20, height: 20, borderRadius: 10, backgroundColor: world.bg, borderColor: world.textPrimary, borderWidth: 1 }} />
-                      </View>
-                      <View style={{ flex: 1, paddingRight: 10 }}>
-                        <Text style={styles.itemName} numberOfLines={1} adjustsFontSizeToFit>{world.name}</Text>
-                        <Text style={styles.itemSpecs}>{world.trait}</Text>
-                      </View>
-                    </View>
-                    <View style={{ alignItems: 'flex-end', minWidth: 60 }}>
-                      {isEquipped ? <Text style={[styles.itemStatus, { color: world.textPrimary }]}>EQUIPPED</Text> : 
-                       isUnlocked ? <Text style={[styles.itemStatus, { color: '#FFF' }]}>EQUIP</Text> : 
-                       <Text style={[styles.itemStatus, { color: '#00FFFF' }]}>💎 {world.price.toLocaleString()}</Text>}
-                    </View>
-                  </TouchableOpacity>
-                );
-              })}
+              {WORLDS.filter(w => w.currency === 'diamond').map(renderWorld)}
             </>
           )}
 

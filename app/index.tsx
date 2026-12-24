@@ -13,7 +13,6 @@ import Animated, {
 import * as SecureStore from 'expo-secure-store';
 import * as Haptics from 'expo-haptics';
 import { useFocusEffect } from 'expo-router';
-import { StatusBar } from 'expo-status-bar';
 import { RewardedAd, RewardedAdEventType, InterstitialAd, AdEventType, TestIds } from 'react-native-google-mobile-ads';
 import * as StoreReview from 'expo-store-review';
 
@@ -48,8 +47,9 @@ import {
   applyMineHit
 } from '../gameHelpers';
 import { captureRef } from 'react-native-view-shot';
+import { WorldScene } from '../components/WorldScene';
 import VaultOpen, { getLootTier, VAULT_OPEN_MS } from '../components/VaultOpen';
-import { COLORS, isLightColor, mixColors } from '../theme';
+import { COLORS, mixColors } from '../theme';
 import { pickTargetAngle, pickIsDiamond, pickBossTrick, pickJumpLead } from '../targetPicker';
 import { BOSS_LIVES, JUMP_DELAY_MS, getBossPace, getBossPhase, getFakeAngles, getJumpAngle, getPhaseStart, getTrickChance } from '../bossFight';
 
@@ -1274,15 +1274,18 @@ export default function GameScreen() {
         ? activeBoss.themeColor
         : isVaultLocked ? COLORS.danger : undefined;
 
+  const sceneColor = gameState === 'CASHED_OUT' ? COLORS.gold : modeColor;
+
   const isDirectionWarning = (gameState === 'PLAYING' || gameState === 'BOSS_BATTLE') && combo > 0 && (combo + 1) % 5 === 0;
   
   const canTapVault = ['PLAYING', 'START', 'CASHED_OUT', 'TUTORIAL', 'MINE_TUTORIAL', 'BOSS_BATTLE'].includes(gameState);
 
   return (
     <SafeAreaView style={[styles.safeArea, { backgroundColor: displayWorld.bg }]}>
-      <StatusBar style={isLightColor(displayWorld.bg) ? 'dark' : 'light'} />
       <Animated.View ref={screenRef} collapsable={false} style={[styles.mainWrap, { backgroundColor: displayWorld.bg }, shakeStyle]}>
         
+        <WorldScene worldId={activeWorld.id} modeColor={sceneColor} />
+
         <GameHeader 
           activeWorld={displayWorld}
           activeSkin={activeSkin}
