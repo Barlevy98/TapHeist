@@ -11,6 +11,12 @@ export const COLORS = {
   gold: '#FFC83D',
   diamond: '#5FE3FF',
   danger: '#FF3B3B',
+  background: '#07090C',
+  card: '#12161B',
+  raised: '#262C34',
+  line: '#333B45',
+  text: '#FFFFFF',
+  quiet: '#D5DAE0',
 };
 
 export const RARITY_COLORS = { common: '#9AA5B1', rare: '#57A8FF', epic: '#C98BFF', legendary: '#FFC83D' };

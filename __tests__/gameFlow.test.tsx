@@ -152,7 +152,7 @@ describe('open vault', () => {
     expect(screen.getByText('$40')).toBeTruthy();
     await tap();
     expect(screen.queryByText('VAULT OPEN')).toBeNull();
-    expect(screen.getByText('ARSENAL')).toBeTruthy();
+    expect(screen.getByText('Arsenal')).toBeTruthy();
   });
 
   it('shares a picture of it', async () => {
@@ -187,10 +187,10 @@ describe('ads', () => {
     mockAngle = 0;
     await press('RETRY');
     expect(mockAds.interstitial.show).toHaveBeenCalledTimes(1);
-    expect(screen.queryByText('ARSENAL')).toBeNull();
+    expect(screen.queryByText('Arsenal')).toBeNull();
     await act(async () => { mockAds.interstitial.emit('closed'); });
     await settle();
-    expect(screen.getByText('ARSENAL')).toBeTruthy();
+    expect(screen.getByText('Arsenal')).toBeTruthy();
   });
 });
 
@@ -211,9 +211,9 @@ describe('boss fights', () => {
     await win();
     // 19 paid hits of 4 x 8 x 4, plus $250,000 x 8
     expect(mockStore.vault_bank).toBe(String(1000 + 19 * 128 + 2000000));
-    expect(screen.getByText(`Transferred $${(19 * 128 + 2000000).toLocaleString()} to Bank`)).toBeTruthy();
+    expect(screen.getByText(`$${(19 * 128 + 2000000).toLocaleString()}`)).toBeTruthy();
     await settle(1800);
-    expect(screen.getByText('RANK UP!')).toBeTruthy();
+    expect(screen.getByText('New rank')).toBeTruthy();
     expect(mockStore.vault_diamonds).toBe('75'); // 50 for the boss, 25 for WHITE HAT
   });
 
@@ -229,12 +229,12 @@ describe('boss fights', () => {
     await win();
     await act(async () => { fireEvent(screen.getByTestId('vault-touch-area'), 'pressIn'); });
     await settle();
-    expect(screen.getByText('THE MAINFRAME HAS FALLEN')).toBeTruthy();
+    expect(screen.getByText('The Mainframe beaten')).toBeTruthy();
   });
 
   it('takes a life and the phase progress on a miss, and the fight on the third', async () => {
     await start(boss);
-    expect(screen.getByText('ARSENAL')).toBeTruthy();
+    expect(screen.getByText('Arsenal')).toBeTruthy();
     for (let i = 0; i < 9; i++) await tap();
     expect(screen.getByText('11 hits left')).toBeTruthy();
     expect(screen.getByText('Phase 2 of 3')).toBeTruthy();
@@ -288,14 +288,14 @@ describe('mines', () => {
   it('are explained the first time', async () => {
     await start({ has_seen_mine_tutorial: '' });
     await tap();
-    for (let i = 0; i < 80 && !screen.queryByText(/MINES AHEAD/); i++) {
+    for (let i = 0; i < 80 && !screen.queryByText(/Mines ahead/); i++) {
       if (screen.queryByText(/RISK IT/)) await press(/RISK IT/);
       else await tap();
     }
-    expect(screen.getByText(/MINES AHEAD/)).toBeTruthy();
+    expect(screen.getByText(/Mines ahead/)).toBeTruthy();
     expect(mockStore.has_seen_mine_tutorial).toBe('true');
     await tap();
-    expect(screen.queryByText(/MINES AHEAD/)).toBeNull();
+    expect(screen.queryByText(/Mines ahead/)).toBeNull();
     expect(screen.getByText('51')).toBeTruthy();
   });
 });
@@ -308,7 +308,7 @@ describe('navigation', () => {
     for (let i = 0; i < 2; i++) {
       await act(async () => router.push('/bosses'));
       await settle();
-      await press('INITIATE HACK');
+      await press('Fight');
       expect(homeScreens()).toBe(1);
       expect(screen.getByText('20 hits left')).toBeTruthy();
     }
@@ -318,8 +318,8 @@ describe('navigation', () => {
     await start({ vault_bank: '777000' });
     await act(async () => router.push('/settings'));
     await settle();
-    await press(/FACTORY RESET/);
-    await press('CONFIRM RESET');
+    await press('Factory Reset');
+    await press('Delete everything');
     expect(homeScreens()).toBe(1);
     expect(screen.queryByText('$777,000')).toBeNull();
   });

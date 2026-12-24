@@ -62,7 +62,6 @@ export interface Skill {
   id: string;
   name: string;
   desc: string;
-  icon: string; 
   maxLevel: number;
   levels: SkillLevel[]; 
 }
@@ -260,7 +259,6 @@ export const SKILLS: Skill[] = [
     id: 'zone_expansion',
     name: 'ZONE EXPANSION',
     desc: 'Permanently increases the green hit zone size by a percentage.',
-    icon: '🎯',
     maxLevel: 5,
     levels: [
       { level: 0, cost: 0, currency: 'cash', value: 0 }, 
@@ -275,7 +273,6 @@ export const SKILLS: Skill[] = [
     id: 'diamond_luck',
     name: 'DIAMOND ALGORITHM',
     desc: 'Increases the base chance of a target spawning as a Diamond.',
-    icon: '💎',
     maxLevel: 5,
     levels: [
       { level: 0, cost: 0, currency: 'diamond', value: 0 }, 
@@ -290,7 +287,6 @@ export const SKILLS: Skill[] = [
     id: 'base_multiplier',
     name: 'STARTING MULTIPLIER',
     desc: 'Start every run with a higher initial cash multiplier.',
-    icon: '🚀',
     maxLevel: 3,
     levels: [
       { level: 0, cost: 0, currency: 'cash', value: 1 }, 

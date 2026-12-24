@@ -1,20 +1,19 @@
 import React, { useState, useCallback } from 'react';
-import { StyleSheet, Text, View, TouchableOpacity, ScrollView, SafeAreaView, Dimensions } from 'react-native';
-import { useRouter, useFocusEffect } from 'expo-router';
+import { StyleSheet, Text, View, ScrollView } from 'react-native';
+import { useFocusEffect } from 'expo-router';
 import * as SecureStore from 'expo-secure-store';
 import * as Haptics from 'expo-haptics';
-import { SKILLS, Skill } from '../gamedata';
-import { STORAGE_KEYS, getPlayerSkills, upgradeSkillLevel } from '../gameHelpers';
-
-const { width } = Dimensions.get('window');
+import { IconName } from '../components/Icon';
+import { BuyButton } from '../components/Price';
+import { Card, IconBox, Screen, TEXT } from '../components/Screen';
+import { SKILLS, Skill, SkillLevel } from '../gamedata';
+import { STORAGE_KEYS, getPlayerSkills, titleCase, upgradeSkillLevel } from '../gameHelpers';
+import { COLORS } from '../theme';
 
 export default function SkillsScreen() {
-  const router = useRouter();
-  
   const [bank, setBank] = useState(0);
   const [diamonds, setDiamonds] = useState(0);
   const [skills, setSkills] = useState<Record<string, number>>({});
-  const [errorModal, setErrorModal] = useState({ visible: false, missingAmount: 0, currency: '' });
 
   useFocusEffect(
     useCallback(() => {
@@ -36,215 +35,69 @@ export default function SkillsScreen() {
     }
   };
 
-  const handleUpgrade = async (skill: Skill) => {
-    const currentLevel = skills[skill.id] || 0;
-    if (currentLevel >= skill.maxLevel) {
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-      return;
-    }
+  const handleUpgrade = async (skill: Skill, next: SkillLevel) => {
+    const isCash = next.currency === 'cash';
+    const left = (isCash ? bank : diamonds) - next.cost;
+    if (left < 0) return;
+    if (isCash) setBank(left); else setDiamonds(left);
+    await SecureStore.setItemAsync(isCash ? STORAGE_KEYS.bank : STORAGE_KEYS.diamonds, left.toString());
 
-    const nextLevelDef = skill.levels.find(l => l.level === currentLevel + 1);
-    if (!nextLevelDef) return;
-
-    const cost = nextLevelDef.cost;
-    const isCash = nextLevelDef.currency === 'cash';
-
-    let canAfford = false;
-    let newBank = bank;
-    let newDiamonds = diamonds;
-
-    if (isCash && bank >= cost) {
-      canAfford = true;
-      newBank = bank - cost;
-      setBank(newBank);
-      SecureStore.setItemAsync(STORAGE_KEYS.bank, newBank.toString());
-    } else if (!isCash && diamonds >= cost) {
-      canAfford = true;
-      newDiamonds = diamonds - cost;
-      setDiamonds(newDiamonds);
-      SecureStore.setItemAsync(STORAGE_KEYS.diamonds, newDiamonds.toString());
-    }
-
-    if (canAfford) {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      const newLevel = await upgradeSkillLevel(skill.id);
-      setSkills(prev => ({ ...prev, [skill.id]: newLevel }));
-    } else {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-      const currentFunds = isCash ? bank : diamonds;
-      setErrorModal({ visible: true, missingAmount: cost - currentFunds, currency: nextLevelDef.currency });
-    }
+    const newLevel = await upgradeSkillLevel(skill.id);
+    setSkills(prev => ({ ...prev, [skill.id]: newLevel }));
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
   };
 
   return (
-    <SafeAreaView style={styles.safeArea}>
-      <View style={styles.container}>
-        
-        <View style={styles.header}>
-          <View style={styles.bankContainer}>
-            <Text style={styles.bankLabel}>YOUR ASSETS</Text>
-            <Text style={styles.bankText}>${bank.toLocaleString()}</Text>
-            <Text style={styles.diamondText}>💎 {diamonds.toLocaleString()}</Text>
-          </View>
-        </View>
+    <Screen title="Upgrades" money={{ bank, diamonds }}>
+      <ScrollView contentContainerStyle={styles.list}>
+        {SKILLS.map((skill) => {
+          const level = skills[skill.id] || 0;
+          const now = skill.levels.find((l) => l.level === level);
+          const next = skill.levels.find((l) => l.level === level + 1);
+          const color = SKILL_COLORS[skill.id];
+          const format = (value = 0) => (skill.id === 'base_multiplier' ? `x${value}` : `+${value}%`);
 
-        <Text style={styles.screenTitle}>CYBER CORE</Text>
-        <Text style={styles.screenSubtitle}>PERMANENT SYSTEM UPGRADES</Text>
-
-        <ScrollView 
-          style={styles.scrollArea} 
-          contentContainerStyle={styles.scrollContent}
-          showsVerticalScrollIndicator={false}
-        >
-          {SKILLS.map((skill) => {
-            const currentLevel = skills[skill.id] || 0;
-            const isMaxed = currentLevel >= skill.maxLevel;
-            const currentLevelDef = skill.levels.find(l => l.level === currentLevel);
-            const nextLevelDef = skill.levels.find(l => l.level === currentLevel + 1);
-            
-            const currentValue = currentLevelDef ? currentLevelDef.value : 0;
-            const nextValue = nextLevelDef ? nextLevelDef.value : 0;
-
-            return (
-              <View key={skill.id} style={styles.skillCard}>
-                
-                <View style={styles.skillHeader}>
-                  <Text style={styles.skillIcon}>{skill.icon}</Text>
-                  <View style={styles.skillTitleContainer}>
-                    <Text style={styles.skillName}>{skill.name}</Text>
-                    <Text style={styles.skillLevelText}>LVL {currentLevel} / {skill.maxLevel}</Text>
-                  </View>
+          return (
+            <Card key={skill.id}>
+              <View style={styles.row}>
+                <IconBox name={skill.id as IconName} color={color} />
+                <View style={{ flex: 1 }}>
+                  <Text style={TEXT.heading}>{titleCase(skill.name)}</Text>
+                  <Text style={TEXT.small}>Level {level} of {skill.maxLevel}</Text>
                 </View>
-                
-                <Text style={styles.skillDesc}>{skill.desc}</Text>
-
-                <View style={styles.progressContainer}>
-                  {Array.from({ length: skill.maxLevel }).map((_, index) => (
-                    <View 
-                      key={index} 
-                      style={[
-                        styles.progressBlock, 
-                        index < currentLevel ? styles.progressBlockActive : null
-                      ]} 
-                    />
-                  ))}
-                </View>
-
-                <View style={styles.actionRow}>
-                  <View style={styles.statsContainer}>
-                    <Text style={styles.statCurrent}>
-                      BONUS: <Text style={styles.statValue}>+{currentValue}</Text>
-                    </Text>
-                    {!isMaxed && (
-                      <Text style={styles.statNext}>
-                        NEXT: +{nextValue}
-                      </Text>
-                    )}
-                  </View>
-
-                  <TouchableOpacity 
-                    style={[styles.upgradeBtn, isMaxed ? styles.upgradeBtnMax : null]} 
-                    onPress={() => handleUpgrade(skill)}
-                    disabled={isMaxed}
-                  >
-                    {isMaxed ? (
-                      <Text style={styles.upgradeBtnTextMax}>MAXED</Text>
-                    ) : (
-                      <Text style={styles.upgradeBtnText}>
-                        UPGRADE ({nextLevelDef?.currency === 'diamond' ? `💎 ${nextLevelDef?.cost.toLocaleString()}` : `$${nextLevelDef?.cost.toLocaleString()}`})
-                      </Text>
-                    )}
-                  </TouchableOpacity>
-                </View>
+                <Text style={TEXT.value}>{format(now?.value)}</Text>
               </View>
-            );
-          })}
-        </ScrollView>
-
-        <View style={styles.footer}>
-          <TouchableOpacity onPress={() => router.back()} style={styles.closeButton}>
-            <Text style={styles.closeButtonText}>BACK TO MENU</Text>
-          </TouchableOpacity>
-        </View>
-
-        {errorModal.visible && (
-          <View style={styles.modalOverlay}>
-            <View style={styles.modalContent}>
-              <Text style={styles.modalTitle}>SYSTEM REJECTED</Text>
-              <Text style={styles.modalText}>Insufficient Funds.</Text>
-              <Text style={styles.modalSubText}>
-                You need {errorModal.currency === 'diamond' ? '💎' : '$'}{errorModal.missingAmount.toLocaleString()} more to run this upgrade.
-              </Text>
-              <TouchableOpacity 
-                onPress={() => setErrorModal({ ...errorModal, visible: false })} 
-                style={styles.modalButton}
-              >
-                <Text style={styles.modalButtonText}>ACKNOWLEDGE</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        )}
-      </View>
-    </SafeAreaView>
+              <Text style={TEXT.body}>{skill.desc}</Text>
+              <View style={styles.levels}>
+                {Array.from({ length: skill.maxLevel }, (_, i) => (
+                  <View key={i} style={[styles.level, i < level && { backgroundColor: color }]} />
+                ))}
+              </View>
+              {next ? (
+                <>
+                  <Text style={TEXT.body}>Next level: {format(next.value)}</Text>
+                  <BuyButton verb="Upgrade" price={next.cost} currency={next.currency} funds={{ bank, diamonds }} onPress={() => handleUpgrade(skill, next)} />
+                </>
+              ) : (
+                <Text style={[TEXT.heading, { color: COLORS.gold }]}>Top level</Text>
+              )}
+            </Card>
+          );
+        })}
+      </ScrollView>
+    </Screen>
   );
 }
 
+const SKILL_COLORS: Record<string, string> = {
+  zone_expansion: COLORS.target,
+  diamond_luck: COLORS.diamond,
+  base_multiplier: COLORS.gold,
+};
+
 const styles = StyleSheet.create({
-  safeArea: { flex: 1, backgroundColor: '#050505' },
-  container: { flex: 1, paddingTop: 20 },
-  header: { paddingHorizontal: 30, marginBottom: 15 },
-  bankContainer: { alignItems: 'flex-start' },
-  bankLabel: { color: '#666', fontSize: 14, fontWeight: 'bold', letterSpacing: 2 },
-  bankText: { color: '#00FF66', fontSize: 24, fontWeight: '900' },
-  diamondText: { color: '#00FFFF', fontSize: 18, fontWeight: 'bold', marginTop: 5 },
-  
-  screenTitle: { fontSize: 32, color: '#00FFFF', fontWeight: '900', letterSpacing: 2, textAlign: 'center' },
-  screenSubtitle: { color: '#666', fontSize: 12, fontWeight: 'bold', textAlign: 'center', marginBottom: 20, letterSpacing: 2 },
-  
-  scrollArea: { flex: 1, width: '100%' },
-  scrollContent: { paddingHorizontal: 20, paddingBottom: 100, alignItems: 'center' },
-  
-  skillCard: { 
-    width: '100%', 
-    backgroundColor: '#111', 
-    borderWidth: 1, 
-    borderColor: '#333', 
-    borderRadius: 15, 
-    padding: 20, 
-    marginBottom: 20 
-  },
-  skillHeader: { flexDirection: 'row', alignItems: 'center', marginBottom: 10 },
-  skillIcon: { fontSize: 30, marginRight: 15 },
-  skillTitleContainer: { flex: 1 },
-  skillName: { color: '#FFF', fontSize: 18, fontWeight: '900', letterSpacing: 1 },
-  skillLevelText: { color: '#00FFFF', fontSize: 12, fontWeight: 'bold', marginTop: 2 },
-  
-  skillDesc: { color: '#888', fontSize: 13, lineHeight: 18, marginBottom: 15 },
-  
-  progressContainer: { flexDirection: 'row', gap: 5, marginBottom: 20 },
-  progressBlock: { flex: 1, height: 8, backgroundColor: '#222', borderRadius: 4 },
-  progressBlockActive: { backgroundColor: '#00FFFF', shadowColor: '#00FFFF', shadowOpacity: 0.8, shadowRadius: 5, shadowOffset: { width: 0, height: 0 } },
-  
-  actionRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end' },
-  statsContainer: { flex: 1, paddingRight: 10 },
-  statCurrent: { color: '#FFF', fontSize: 12, fontWeight: 'bold' },
-  statValue: { color: '#00FF66', fontSize: 16, fontWeight: '900' },
-  statNext: { color: '#666', fontSize: 10, fontWeight: 'bold', marginTop: 4 },
-  
-  upgradeBtn: { backgroundColor: '#00FFFF', paddingVertical: 12, paddingHorizontal: 15, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
-  upgradeBtnMax: { backgroundColor: '#333' },
-  upgradeBtnText: { color: '#000', fontWeight: '900', fontSize: 12, letterSpacing: 1 },
-  upgradeBtnTextMax: { color: '#666', fontWeight: '900', fontSize: 12, letterSpacing: 1 },
-  
-  footer: { position: 'absolute', bottom: 30, width: '100%', alignItems: 'center', zIndex: 10 },
-  closeButton: { backgroundColor: '#FFF', paddingVertical: 15, width: '90%', borderRadius: 30, alignItems: 'center', shadowColor: '#FFF', shadowOpacity: 0.2, shadowRadius: 10 },
-  closeButtonText: { color: '#0A0A0A', fontWeight: '900', fontSize: 16, letterSpacing: 1 },
-  
-  modalOverlay: { position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, backgroundColor: 'rgba(0,0,0,0.85)', justifyContent: 'center', alignItems: 'center', zIndex: 100 },
-  modalContent: { width: '80%', backgroundColor: '#111', borderWidth: 2, borderColor: '#FF3B30', padding: 25, borderRadius: 20, alignItems: 'center' },
-  modalTitle: { fontSize: 24, color: '#FF3B30', fontWeight: '900', letterSpacing: 2, marginBottom: 10 },
-  modalText: { color: '#FFF', fontSize: 16, textAlign: 'center', marginBottom: 5 },
-  modalSubText: { color: '#666', fontSize: 14, textAlign: 'center', marginBottom: 25, fontWeight: 'bold' },
-  modalButton: { backgroundColor: '#FF3B30', paddingVertical: 12, paddingHorizontal: 30, borderRadius: 30 },
-  modalButtonText: { color: '#FFF', fontWeight: '900', fontSize: 14 },
+  list: { paddingHorizontal: 16, paddingTop: 8, paddingBottom: 40, gap: 12 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  levels: { flexDirection: 'row', gap: 5 },
+  level: { flex: 1, height: 8, borderRadius: 4, backgroundColor: COLORS.raised },
 });

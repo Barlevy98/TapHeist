@@ -27,15 +27,14 @@ describe('GameUI - V2.0 Screens', () => {
 
   it('renders BOSS_DEFEATED screen correctly', async () => {
     const { getByText } = await render(<GameUI {...baseProps} gameState="BOSS_DEFEATED" />);
-    expect(getByText('SYSTEM COMPROMISED')).toBeTruthy();
-    expect(getByText('THE MAINFRAME HAS FALLEN')).toBeTruthy();
-    expect(getByText('RETURN TO MENU')).toBeTruthy();
+    expect(getByText('The Mainframe beaten')).toBeTruthy();
+    expect(getByText('CONTINUE')).toBeTruthy();
   });
 
   it('renders SYSTEM OVERDRIVE scramble warning', async () => {
     const { getByText } = await render(
-      <GameUI {...baseProps} gameState="PLAYING" firewallWarning="⚡ SYSTEM OVERDRIVE ⚡" />
+      <GameUI {...baseProps} gameState="PLAYING" firewallWarning="Overdrive" />
     );
-    expect(getByText('⚡ SYSTEM OVERDRIVE ⚡')).toBeTruthy();
+    expect(getByText('Overdrive')).toBeTruthy();
   });
 });

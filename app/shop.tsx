@@ -1,18 +1,17 @@
 import React, { useState, useCallback, useEffect } from 'react';
 import { StyleSheet, Text, View, TouchableOpacity, ScrollView, Platform } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import * as SecureStore from 'expo-secure-store';
-import { useRouter, useFocusEffect } from 'expo-router';
+import { useFocusEffect } from 'expo-router';
 import * as Haptics from 'expo-haptics';
-import Svg, { Path } from 'react-native-svg';
 import { RewardedAd, RewardedAdEventType, AdEventType, TestIds } from 'react-native-google-mobile-ads';
 
 import { retryAdLoads } from '../adRetry';
 import { loadAd } from '../ads';
 import { Button } from '../components/Button';
 import { PointerThumb } from '../components/Pointer';
-import { PowerUpIcon } from '../components/PowerUpIcon';
-import { DiamondIcon, Price } from '../components/Price';
+import { IconName } from '../components/Icon';
+import { BuyButton, Price } from '../components/Price';
+import { Card, IconBox, Popup, Screen, Tabs, TEXT } from '../components/Screen';
 import { VaultPreview } from '../components/VaultPreview';
 import { WorldScene, WorldThumb } from '../components/WorldScene';
 import { BOSSES, getRarity, SKINS, WORLDS, POWER_UPS, Rarity, Skin, World, PowerUp } from '../gamedata';
@@ -31,8 +30,6 @@ const rewardedAd = RewardedAd.createForAdRequest(adUnitId, {
 });
 
 export default function ShopScreen() {
-  const router = useRouter();
-  
   const [activeTab, setActiveTab] = useState<(typeof TABS)[number][0]>('skins');
   const [pickedSkin, setPickedSkin] = useState<string | null>(null);
   const [pickedWorld, setPickedWorld] = useState<string | null>(null);
@@ -211,7 +208,6 @@ export default function ShopScreen() {
       isEquipped: (isSkin ? equippedSkin : equippedWorld) === item.id,
       isOwned: isSkin ? ownsSkin(item) : unlockedWorlds.includes(item.id),
       boss,
-      missing: item.price - (item.currency === 'cash' ? bank : diamonds),
     };
   };
 
@@ -223,25 +219,12 @@ export default function ShopScreen() {
     return <Price amount={item.price} currency={item.currency} />;
   };
 
-  const renderBuy = (price: number, currency: 'cash' | 'diamond', canBuy: boolean, buy: () => void) => (
-    <Button
-      small disabled={!canBuy} color={COLORS.target} onPress={buy}
-      label={`Buy ${currency === 'cash' ? '$' : ''}${price.toLocaleString()}`}
-      icon={currency === 'diamond' && <DiamondIcon color="#063A28" size={17} />}
-    />
-  );
-
   const renderAction = (item: Skin | World, buy: () => void, equip: () => void) => {
-    const { isEquipped, isOwned, boss, missing } = getItem(item);
+    const { isEquipped, isOwned, boss } = getItem(item);
     if (isEquipped) return <Button small outline disabled label="Equipped" color="#FFFFFF" onPress={equip} />;
     if (isOwned) return <Button small label="Equip" color="#FFFFFF" onPress={equip} />;
     if (boss) return <Text style={styles.note}>Beat {titleCase(boss.name)} to win it</Text>;
-    return (
-      <>
-        {renderBuy(item.price, item.currency, missing <= 0, buy)}
-        {missing > 0 && <Text style={styles.note}>{item.currency === 'cash' && '$'}{missing.toLocaleString()} more to go</Text>}
-      </>
-    );
+    return <BuyButton price={item.price} currency={item.currency} funds={{ bank, diamonds }} onPress={buy} />;
   };
 
   const renderSkinCard = (skin: Skin) => {
@@ -271,17 +254,15 @@ export default function ShopScreen() {
 
   const renderPowerUp = (power: PowerUp) => {
     const qty = getQty(power.id);
-    const total = power.price * qty;
-    const canBuy = (power.currency === 'cash' ? bank : diamonds) >= total;
     return (
-      <View key={power.id} style={styles.powerCard}>
+      <Card key={power.id} style={{ marginBottom: 12 }}>
         <View style={styles.powerTop}>
-          <View style={[styles.powerIcon, { borderColor: power.color }]}><PowerUpIcon id={power.id} color={power.color} size={30} /></View>
+          <IconBox name={power.id as IconName} color={power.color} />
           <View style={{ flex: 1 }}>
-            <Text style={styles.powerName}>{titleCase(power.name)}</Text>
-            <Text style={styles.powerText}>{power.desc}</Text>
+            <Text style={TEXT.heading}>{titleCase(power.name)}</Text>
+            <Text style={TEXT.body}>{power.desc}</Text>
           </View>
-          <Text style={styles.powerCount}>x{inventory[power.id] || 0}</Text>
+          <Text style={TEXT.value}>x{inventory[power.id] || 0}</Text>
         </View>
         <View style={styles.powerRow}>
           <TouchableOpacity accessibilityLabel="Less" onPress={() => setQty(power, qty - 1)} style={styles.qtyButton}><Text style={styles.qtyText}>-</Text></TouchableOpacity>
@@ -289,11 +270,11 @@ export default function ShopScreen() {
           <TouchableOpacity accessibilityLabel="More" onPress={() => setQty(power, qty + 1)} style={styles.qtyButton}><Text style={styles.qtyText}>+</Text></TouchableOpacity>
           <TouchableOpacity onPress={() => setQty(power, getMaxQty(power))} style={styles.qtyButton}><Text style={[styles.qtyText, { fontSize: 14 }]}>Max</Text></TouchableOpacity>
           <View style={{ flex: 1 }}>
-            {renderBuy(total, power.currency, canBuy, () => buyPowerUp(power, qty))}
+            <BuyButton price={power.price * qty} currency={power.currency} funds={{ bank, diamonds }} onPress={() => buyPowerUp(power, qty)} />
           </View>
         </View>
         {adLoaded && <Button small outline label="Watch an ad for 1 free" color={COLORS.gold} onPress={() => handleWatchAdForPowerUp(power.id)} />}
-      </View>
+      </Card>
     );
   };
 
@@ -301,20 +282,7 @@ export default function ShopScreen() {
   const isSkinTab = activeTab === 'skins';
 
   return (
-    <SafeAreaView style={styles.safeArea}>
-      <View style={styles.header}>
-        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Back" onPress={() => router.back()} style={styles.back}>
-          <Svg width={26} height={26} viewBox="0 0 24 24">
-            <Path d="M15 4L7 12L15 20" fill="none" stroke="#FFFFFF" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" />
-          </Svg>
-        </TouchableOpacity>
-        <Text style={styles.title}>Shop</Text>
-        <View style={styles.money}>
-          <Price amount={bank} currency="cash" size={18} />
-          <Price amount={diamonds} currency="diamond" size={18} />
-        </View>
-      </View>
-
+    <Screen title="Shop" money={{ bank, diamonds }}>
       {activeTab !== 'powerups' && (
         <View style={styles.preview}>
           <WorldScene worldId={isSkinTab ? equippedWorld : shownWorld.id} isStill />
@@ -333,13 +301,7 @@ export default function ShopScreen() {
         </View>
       )}
 
-      <View style={styles.tabs}>
-        {TABS.map(([id, label]) => (
-          <TouchableOpacity key={id} accessibilityRole="button" onPress={() => setActiveTab(id)} style={[styles.tab, activeTab === id && styles.tabActive]}>
-            <Text style={[styles.tabText, activeTab === id && { color: '#14100A' }]}>{label}</Text>
-          </TouchableOpacity>
-        ))}
-      </View>
+      <Tabs tabs={TABS} active={activeTab} onChange={setActiveTab} />
 
       <ScrollView key={activeTab} style={{ flex: 1 }} contentContainerStyle={styles.list}>
         {isSkinTab && RARITIES.map((level) => (
@@ -353,53 +315,32 @@ export default function ShopScreen() {
       </ScrollView>
 
       {powerUpTutorialVisible && (
-        <View style={styles.modalOverlay}>
-          <View style={styles.modal}>
-            <Text style={styles.modalTitle}>It is in your bag</Text>
-            <Text style={styles.modalText}>During a heist, tap the Arsenal bag in the lower right corner to use it.</Text>
-            <Button small label="Got it" color={COLORS.target} onPress={() => setPowerUpTutorialVisible(false)} />
-          </View>
-        </View>
+        <Popup title="It is in your bag">
+          <Text style={[TEXT.body, { textAlign: 'center' }]}>During a heist, tap the Arsenal bag in the lower right corner to use it.</Text>
+          <Button small label="Got it" color={COLORS.target} onPress={() => setPowerUpTutorialVisible(false)} />
+        </Popup>
       )}
-    </SafeAreaView>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  safeArea: { flex: 1, backgroundColor: '#07090C' },
-  header: { flexDirection: 'row', alignItems: 'center', height: 56, paddingRight: 20 },
-  back: { width: 52, height: 52, alignItems: 'center', justifyContent: 'center' },
-  title: { color: '#FFFFFF', fontFamily: FONT.bold, fontSize: 28, flex: 1 },
-  money: { flexDirection: 'row', gap: 14 },
   preview: { height: 200, flexDirection: 'row', alignItems: 'center', overflow: 'hidden', paddingHorizontal: 12, gap: 12 },
   previewInfo: { flex: 1, backgroundColor: 'rgba(5,6,10,0.76)', borderRadius: 16, padding: 12, minHeight: 150 },
   previewName: { color: '#FFFFFF', fontFamily: FONT.bold, fontSize: 21 },
-  previewText: { color: '#D5DAE0', fontFamily: FONT.medium, fontSize: 14, marginTop: 2 },
+  previewText: { color: COLORS.quiet, fontFamily: FONT.medium, fontSize: 14, marginTop: 2 },
   previewAction: { marginTop: 'auto', paddingTop: 8 },
-  note: { color: '#D5DAE0', fontFamily: FONT.medium, fontSize: 13, textAlign: 'center', marginTop: 4 },
-  tabs: { flexDirection: 'row', gap: 8, paddingHorizontal: 16, paddingVertical: 12 },
-  tab: { flex: 1, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: '#171B21' },
-  tabActive: { backgroundColor: COLORS.gold },
-  tabText: { color: '#D5DAE0', fontFamily: FONT.semibold, fontSize: 15 },
+  note: { color: COLORS.quiet, fontFamily: FONT.medium, fontSize: 13, textAlign: 'center', marginTop: 4 },
   list: { flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: 12, paddingBottom: 40 },
   section: { width: '100%', fontFamily: FONT.bold, fontSize: 17, marginHorizontal: 4, marginTop: 10, marginBottom: 2 },
-  card: { width: '31.3%', margin: '1%', borderRadius: 14, borderWidth: 1.5, borderColor: '#333B45', backgroundColor: '#12161B', alignItems: 'center', padding: 6, paddingBottom: 10 },
+  card: { width: '31.3%', margin: '1%', borderRadius: 14, borderWidth: 1.5, borderColor: COLORS.line, backgroundColor: COLORS.card, alignItems: 'center', padding: 6, paddingBottom: 10 },
   cardPicked: { borderColor: '#FFFFFF', borderWidth: 2.5, padding: 5, paddingBottom: 9 },
   cardPicture: { width: '100%', aspectRatio: 1, borderRadius: 10, overflow: 'hidden', backgroundColor: '#1D2229' },
   cardName: { color: '#FFFFFF', fontFamily: FONT.semibold, fontSize: 13, marginTop: 6, marginBottom: 2 },
   status: { color: '#FFFFFF', fontFamily: FONT.bold, fontSize: 14 },
-  powerCard: { width: '100%', backgroundColor: '#12161B', borderWidth: 1.5, borderColor: '#333B45', borderRadius: 16, padding: 14, gap: 12, marginBottom: 12 },
   powerTop: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  powerIcon: { width: 54, height: 54, borderRadius: 14, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center', backgroundColor: '#07090C' },
-  powerName: { color: '#FFFFFF', fontFamily: FONT.bold, fontSize: 18 },
-  powerText: { color: '#D5DAE0', fontFamily: FONT.medium, fontSize: 14 },
-  powerCount: { color: '#FFFFFF', fontFamily: FONT.bold, fontSize: 20 },
   powerRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  qtyButton: { minWidth: 44, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: '#262C34' },
+  qtyButton: { minWidth: 44, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: COLORS.raised },
   qtyText: { color: '#FFFFFF', fontFamily: FONT.bold, fontSize: 20 },
   qtyValue: { color: '#FFFFFF', fontFamily: FONT.bold, fontSize: 18, width: 32, textAlign: 'center' },
-  modalOverlay: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(0,0,0,0.85)', justifyContent: 'center', alignItems: 'center', zIndex: 100 },
-  modal: { width: '82%', backgroundColor: '#12161B', borderWidth: 1.5, borderColor: COLORS.target, borderRadius: 20, padding: 22, gap: 12 },
-  modalTitle: { color: '#FFFFFF', fontFamily: FONT.bold, fontSize: 24, textAlign: 'center' },
-  modalText: { color: '#D5DAE0', fontFamily: FONT.medium, fontSize: 16, lineHeight: 22, textAlign: 'center' },
 });

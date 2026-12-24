@@ -3,7 +3,7 @@ import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { FONT } from '../theme';
 import Svg, { Path, Rect } from 'react-native-svg';
-import { PowerUpIcon } from './PowerUpIcon';
+import { Icon } from './Icon';
 
 export default function TacticalArsenal({
   gameState,
@@ -26,21 +26,21 @@ export default function TacticalArsenal({
     <View style={styles.arsenalContainer} pointerEvents="box-none">
       <Animated.View style={[styles.tacticalBtnWrapper, bagItem3Style]} pointerEvents={isInventoryOpen ? "auto" : "none"}>
         <TouchableOpacity style={[styles.tacticalBtn, inventory.precision_focus === 0 && { opacity: 0.3 }]} onPress={activateFocus} disabled={inventory.precision_focus === 0 || focusTapsLeft > 0}>
-          <PowerUpIcon id="precision_focus" color="#FFCC00" size={22} />
+          <Icon thickness={2.5} name="precision_focus" color="#FFCC00" size={22} />
           <Text style={[styles.powerCount, { color: '#FFCC00' }]}>{inventory.precision_focus}</Text>
         </TouchableOpacity>
       </Animated.View>
 
       <Animated.View style={[styles.tacticalBtnWrapper, bagItem2Style]} pointerEvents={isInventoryOpen ? "auto" : "none"}>
         <TouchableOpacity style={[styles.tacticalBtn, inventory.time_freeze === 0 && { opacity: 0.3 }]} onPress={activateFreeze} disabled={inventory.time_freeze === 0 || isFrozen}>
-          <PowerUpIcon id="time_freeze" color="#00FFFF" size={22} />
+          <Icon thickness={2.5} name="time_freeze" color="#00FFFF" size={22} />
           <Text style={[styles.powerCount, { color: '#00FFFF' }]}>{inventory.time_freeze}</Text>
         </TouchableOpacity>
       </Animated.View>
 
       <Animated.View style={[styles.tacticalBtnWrapper, bagItem1Style]} pointerEvents={isInventoryOpen ? "auto" : "none"}>
         <TouchableOpacity style={[styles.tacticalBtn, inventory.smart_shield === 0 && { opacity: 0.3 }]} onPress={activateShield} disabled={inventory.smart_shield === 0 || isShieldActive}>
-          <PowerUpIcon id="smart_shield" color="#00FF66" size={22} />
+          <Icon thickness={2.5} name="smart_shield" color="#00FF66" size={22} />
           <Text style={[styles.powerCount, { color: '#00FF66' }]}>{inventory.smart_shield}</Text>
         </TouchableOpacity>
       </Animated.View>
@@ -61,7 +61,7 @@ export default function TacticalArsenal({
             </>
           )}
         </Svg>
-        {!isInventoryOpen && <Text style={styles.bagText}>ARSENAL</Text>}
+        {!isInventoryOpen && <Text style={styles.bagText}>Arsenal</Text>}
       </TouchableOpacity>
     </View>
   );
@@ -69,9 +69,9 @@ export default function TacticalArsenal({
 
 const styles = StyleSheet.create({
   arsenalContainer: { position: 'absolute', bottom: 30, right: 30, alignItems: 'center', justifyContent: 'flex-end', zIndex: 100 },
-  bagButton: { width: 60, height: 60, borderRadius: 30, backgroundColor: 'rgba(10,10,15,0.95)', borderWidth: 1.5, borderColor: '#444', alignItems: 'center', justifyContent: 'center', shadowColor: '#000', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.8, shadowRadius: 10, zIndex: 10 },
-  bagText: { color: '#AAA', fontSize: 8, fontFamily: FONT.bold, marginTop: 2, letterSpacing: 1 },
+  bagButton: { width: 68, height: 68, borderRadius: 34, backgroundColor: 'rgba(10,10,15,0.95)', borderWidth: 1.5, borderColor: '#444', alignItems: 'center', justifyContent: 'center', shadowColor: '#000', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.8, shadowRadius: 10, zIndex: 10 },
+  bagText: { color: '#D5DAE0', fontSize: 12, fontFamily: FONT.semibold, marginTop: 1 },
   tacticalBtnWrapper: { alignItems: 'center', justifyContent: 'center' },
   tacticalBtn: { backgroundColor: 'rgba(15,15,20,0.95)', paddingVertical: 10, paddingHorizontal: 8, borderRadius: 14, borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.2)', alignItems: 'center', minWidth: 55, shadowColor: '#000', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.8, shadowRadius: 6 },
-  powerCount: { fontSize: 11, fontFamily: FONT.bold, letterSpacing: 1, marginTop: 4 },
+  powerCount: { fontSize: 13, fontFamily: FONT.bold, letterSpacing: 1, marginTop: 4 },
 });

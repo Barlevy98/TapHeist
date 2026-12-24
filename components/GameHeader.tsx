@@ -1,9 +1,10 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Animated from 'react-native-reanimated';
-import Svg, { Path, Polygon } from 'react-native-svg';
+import Svg, { Path } from 'react-native-svg';
 import { formatNumber } from '../gameHelpers';
 import { BOSS_LIVES, BOSS_PHASES, getBossPhase } from '../bossFight';
+import { Icon } from './Icon';
 import { DiamondIcon } from './Price';
 import { COLORS, FONT, mixColors } from '../theme';
 
@@ -90,25 +91,18 @@ export default function GameHeader({
         <View style={styles.activeBoostsHud}>
           {isShieldActive && (
             <Animated.View style={[styles.miniBoostIcon, { borderColor: '#00FF66', shadowColor: '#00FF66' }, shieldAnimStyle]}>
-              <Svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#00FF66" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                <Path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
-              </Svg>
+              <Icon name="smart_shield" color="#00FF66" size={16} thickness={2.5} />
             </Animated.View>
           )}
           {isFrozen && (
             <Animated.View style={[styles.miniBoostIcon, { borderColor: '#00FFFF', shadowColor: '#00FFFF' }, freezeAnimStyle]}>
-              <Svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#00FFFF" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                <Polygon points="12 2 22 8 22 16 12 22 2 16 2 8" />
-                <Path d="M12 7v5l3 3" />
-              </Svg>
+              <Icon name="time_freeze" color="#00FFFF" size={16} thickness={2.5} />
             </Animated.View>
           )}
           {focusTapsLeft > 0 && (
             <Animated.View style={[styles.miniBoostIcon, { borderColor: '#FFCC00', shadowColor: '#FFCC00', flexDirection: 'row' }, focusAnimStyle]}>
-              <Svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#FFCC00" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                <Path d="M4 8V4h4M20 8V4h-4M4 16v4h4M20 16v4h-4M12 8v8M8 12h8" />
-              </Svg>
-              <Text style={{ color: '#FFCC00', fontSize: 10, fontFamily: FONT.semibold, marginLeft: 4 }}>{focusTapsLeft}</Text>
+              <Icon name="precision_focus" color="#FFCC00" size={16} thickness={2.5} />
+              <Text style={{ color: '#FFCC00', fontSize: 13, fontFamily: FONT.bold, marginLeft: 4 }}>{focusTapsLeft}</Text>
             </Animated.View>
           )}
         </View>
