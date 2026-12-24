@@ -20,7 +20,6 @@ export const STORAGE_KEYS = {
   coreTutorial: 'has_seen_core_tutorial',
   riskTutorial: 'has_seen_risk_tutorial',
   mineTutorial: 'has_seen_mine_tutorial',
-  firewallTutorial: 'has_seen_firewall_tutorial',
   lastDailyClaim: 'last_daily_claim_date',
   dailyStreak: 'daily_streak_count',
   hapticsEnabled: 'settings_haptics_enabled',

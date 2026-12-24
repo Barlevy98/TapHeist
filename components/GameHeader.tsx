@@ -25,7 +25,7 @@ export default function GameHeader({
   freezeAnimStyle,
   focusTapsLeft,
   focusAnimStyle,
-  isDirectionWarning,
+  nextChange,
   nearMissText,
   runDiamondsEarned,
   currentRewardTier,
@@ -109,9 +109,9 @@ export default function GameHeader({
       )}
 
       {/* Warnings & Notifications (Combo moved to VaultRing) */}
-      {(gameState === 'PLAYING' || gameState === 'BOSS_BATTLE') && (isDirectionWarning || nearMissText) && (
+      {(gameState === 'PLAYING' || gameState === 'BOSS_BATTLE') && (nextChange || nearMissText) && (
         <View style={styles.notificationsContainer}>
-          {isDirectionWarning && <Text style={styles.warningText}>Reversing next</Text>}
+          {nextChange && <Text style={styles.warningText}>{nextChange}</Text>}
           {nearMissText && <Text style={styles.nearMissText}>{nearMissText}</Text>}
         </View>
       )}

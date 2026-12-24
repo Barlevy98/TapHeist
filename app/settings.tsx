@@ -3,7 +3,7 @@ import { StyleSheet, Text, View, TouchableOpacity, Linking, Switch, Platform } f
 import * as SecureStore from 'expo-secure-store';
 import * as StoreReview from 'expo-store-review';
 import { useRouter, useFocusEffect } from 'expo-router';
-import { STORAGE_KEYS, loadHapticsEnabled, setHapticsEnabledCache, hapticImpact } from '../gameHelpers';
+import { STORAGE_KEYS, loadHapticsEnabled, setHapticsEnabledCache, hapticImpact, hapticNotification } from '../gameHelpers';
 import * as Haptics from 'expo-haptics';
 import Constants from 'expo-constants';
 import { Button } from '../components/Button';
@@ -31,7 +31,7 @@ export default function SettingsScreen() {
     setHapticsOn(value);
     setHapticsEnabledCache(value);
     await SecureStore.setItemAsync(STORAGE_KEYS.hapticsEnabled, value ? 'true' : 'false');
-    if (value) await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    if (value) await hapticImpact(Haptics.ImpactFeedbackStyle.Light);
   };
 
   const toggleAudio = async (kind: 'sound' | 'music', isOn: boolean) => {
@@ -41,7 +41,7 @@ export default function SettingsScreen() {
   };
 
   const handleHardReset = async () => {
-    await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    await hapticNotification(Haptics.NotificationFeedbackType.Success);
     const keys = Object.values(STORAGE_KEYS);
     for (const key of keys) {
       await SecureStore.deleteItemAsync(key);
@@ -110,7 +110,7 @@ export default function SettingsScreen() {
         <TouchableOpacity
           accessibilityRole="button"
           onPress={() => {
-            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+            hapticNotification(Haptics.NotificationFeedbackType.Warning);
             setShowResetWarning(true);
           }}
         >

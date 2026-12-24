@@ -63,7 +63,7 @@ import { WorldScene } from '../components/WorldScene';
 import type { Hit } from '../components/HitBurst';
 import VaultOpen, { getLootTier, VAULT_OPEN_MS } from '../components/VaultOpen';
 import { COLORS, mixColors } from '../theme';
-import { pickTargetAngle, pickIsDiamond, pickBossTrick, pickJumpLead } from '../targetPicker';
+import { FirewallChange, pickFirewall, pickFirewallChange, pickTargetAngle, pickIsDiamond, pickBossTrick, pickJumpLead } from '../targetPicker';
 import { BOSS_LIVES, JUMP_DELAY_MS, getBossPace, getBossPhase, getFakeAngles, getJumpAngle, getPhaseStart, getTrickChance } from '../bossFight';
 
 const { width, height } = Dimensions.get('window');
@@ -74,6 +74,8 @@ const ZONE_SIZE = 45;
 const BASE_REWARD = 25;
 const FAIL_REWARD_FRACTION = 0.25;
 const DIAMOND_CHANCE = 0.20;
+const FIREWALL_MIN_GAMES = 10; // heists between two Firewall offers
+const FIREWALL_CHANCE = 0.15;
 const WIN_SHOW_MS = VAULT_OPEN_MS; // nothing covers a win before it has played out
 const NEAR_MISS_MULTIPLIER = 1.35;
 const HIT_BUFFER = 0.8;
@@ -151,6 +153,7 @@ export default function GameScreen() {
   const [showRiskTutorial, setShowRiskTutorial] = useState(false);
   const [nearMissText, setNearMissText] = useState<string | null>(null);
   
+  const freezeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [firewallWarning, setFirewallWarning] = useState<string | null>(null);
   const firewallWarningTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -170,6 +173,7 @@ export default function GameScreen() {
   const [totalHeists, setTotalHeists] = useState(0);
   const [gamesSinceFirewall, setGamesSinceFirewall] = useState(0);
   const [isFirewallActive, setIsFirewallActive] = useState(false);
+  const [firewallChange, setFirewallChange] = useState<FirewallChange>(null); // what the next hit changes
   
   const [overdriveHitsLeft, setOverdriveHitsLeft] = useState(0);
 
@@ -228,7 +232,7 @@ export default function GameScreen() {
     const expanded = ZONE_SIZE * (1 + (zoneBonus / 100)) * worldScale;
 
     let size = expanded;
-    if (isFirewallActive) size = Math.max(15, expanded * 0.5);
+    if (isFirewallActive) size = Math.max(22, expanded * 0.65);
     else if (gameState === 'BOSS_BATTLE' && activeBoss) size = getBossZone(activeBoss, bossHitsLeft, focusTapsLeft);
     else if (focusTapsLeft > 0) size = expanded * 2;
 
@@ -358,14 +362,14 @@ export default function GameScreen() {
     }
   }, [gameState, combo, isFrozen, startDynamicDrift, dynamicTargetOffset]);
 
-  const getSpeedDuration = (currentCombo: number, frozen: boolean = isFrozenRef.current) => {
+  const getSpeedDuration = (currentCombo: number, frozen: boolean = isFrozenRef.current, isFirewall: boolean = isFirewallActive) => {
     if (gameState === 'BOSS_BATTLE' && activeBoss) {
       return getBossPace(activeBoss, bossHitsLeft, ZONE_SIZE).duration * (frozen ? 2.5 : 1);
     }
 
     let finalDuration = getWorldTurnMs(activeWorld.id, currentCombo);
     
-    if (isFirewallActive) finalDuration *= 0.65; 
+    if (isFirewall) finalDuration *= 0.8;
     
     if (frozen) finalDuration *= 2.5; 
     
@@ -610,7 +614,7 @@ export default function GameScreen() {
       setHasSeenDiamondTutorial(true);
     }
 
-    if (activeWorld.id === 'zk_vault' || isFirewallActive) {
+    if (activeWorld.id === 'zk_vault') {
       cancelAnimation(targetOpacity);
       targetOpacity.value = 1;
       targetOpacity.value = withSequence(ReduceMotion.Never, withTiming(1, { duration: 400 }), withTiming(0, { duration: 250 }));
@@ -659,7 +663,7 @@ export default function GameScreen() {
   };
 
   const toggleInventory = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    hapticImpact(Haptics.ImpactFeedbackStyle.Light);
     const nextState = !isInventoryOpen;
     setIsInventoryOpen(nextState);
     inventoryProgress.value = withTiming(nextState ? 1 : 0, { duration: 350, easing: Easing.out(Easing.exp) });
@@ -672,8 +676,20 @@ export default function GameScreen() {
     }
   };
 
-  const startGame = async () => {
+  // Now and then a heist can be a harder one that pays more. The player decides before it starts.
+  const isFirewallOffered = () => {
+    if (activeWorld.id === 'diamond_world') return false; // it has no cash to multiply
+    const count = gamesSinceFirewall + 1;
+    const isOffered = count >= FIREWALL_MIN_GAMES && pickFirewall(FIREWALL_CHANCE);
+    setGamesSinceFirewall(isOffered ? 0 : count);
+    SecureStore.setItemAsync(STORAGE_KEYS.gamesSinceFirewall, String(isOffered ? 0 : count));
+    return isOffered;
+  };
+
+  const startGame = async (firewallChoice?: boolean) => {
     if (introStep !== null && introStep < 3) return;
+    if (firewallChoice === undefined && isFirewallOffered()) { setGameState('FIREWALL_OFFER'); return; }
+    const isFirewall = firewallChoice ?? false;
     
     if (reviewTimer.current) clearTimeout(reviewTimer.current);
     runPaidRef.current = false;
@@ -699,6 +715,7 @@ export default function GameScreen() {
 
     setIsShieldActive(false);
     setFocusTapsLeft(0);
+    if (freezeTimer.current) clearTimeout(freezeTimer.current);
     setIsFrozen(false);
     isFrozenRef.current = false;
     
@@ -709,24 +726,15 @@ export default function GameScreen() {
     cancelAnimation(targetOpacity);
     targetOpacity.value = 1;
 
-    let currentFirewallCount = gamesSinceFirewall + 1;
-    let triggerFirewall = false;
-    
-    if (currentFirewallCount >= 10 && Math.random() < 0.15) {
-      triggerFirewall = true;
-      currentFirewallCount = 0;
-    }
-    
-    setGamesSinceFirewall(currentFirewallCount);
-    SecureStore.setItemAsync(STORAGE_KEYS.gamesSinceFirewall, currentFirewallCount.toString());
-    setIsFirewallActive(triggerFirewall);
+    setIsFirewallActive(isFirewall);
+    setFirewallChange(null);
 
     closeInventory();
     
     setGameState('PLAYING');
     setTimeout(() => {
       randomizeTarget(undefined, 0);
-      startRotation(getSpeedDuration(0), 1);
+      startRotation(getSpeedDuration(0, false, isFirewall), 1);
     }, 0);
   };
 
@@ -752,6 +760,7 @@ export default function GameScreen() {
     setUsedPowers([]);
     setIsShieldActive(false);
     setFocusTapsLeft(0);
+    if (freezeTimer.current) clearTimeout(freezeTimer.current);
     setIsFrozen(false);
     isFrozenRef.current = false;
     setOverdriveHitsLeft(0);
@@ -817,6 +826,12 @@ export default function GameScreen() {
     }
   };
 
+  // The end of a freeze needs the combo and direction of that moment, not of when it started.
+  const speedUpAgain = useRef(() => {});
+  speedUpAgain.current = () => {
+    if (gameState === 'PLAYING' || gameState === 'BOSS_BATTLE') startRotation(getSpeedDuration(combo, false), direction);
+  };
+
   const activateFreeze = async () => {
     if (inventory.time_freeze > 0 && !usedPowers.includes('time_freeze') && (gameState === 'PLAYING' || gameState === 'BOSS_BATTLE')) {
       await hapticImpact(Haptics.ImpactFeedbackStyle.Heavy);
@@ -831,10 +846,11 @@ export default function GameScreen() {
 
       startRotation(getSpeedDuration(combo, true), direction);
 
-      setTimeout(() => {
+      freezeTimer.current = setTimeout(() => {
         isFrozenRef.current = false;
         setIsFrozen(false);
         cancelAnimation(freezeScale); freezeScale.value = 1;
+        speedUpAgain.current();
       }, 3000); 
     }
   };
@@ -979,7 +995,7 @@ export default function GameScreen() {
   const winBossFight = async (boss: Boss) => {
     runPaidRef.current = true;
     playSound('bosswin');
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    hapticNotification(Haptics.NotificationFeedbackType.Success);
     pulseSuccess();
 
     const savedDefeated = await SecureStore.getItemAsync(STORAGE_KEYS.defeatedBosses);
@@ -1008,7 +1024,7 @@ export default function GameScreen() {
 
     if (isHit && isTargetArmored) {
       playSound('armor');
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
+      hapticImpact(Haptics.ImpactFeedbackStyle.Heavy);
       flashHit();
       setIsTargetArmored(false);
       showNearMiss('ARMOR CRACKED! HIT IT AGAIN');
@@ -1017,7 +1033,7 @@ export default function GameScreen() {
     }
 
     if (isHit) {
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
+      hapticImpact(Haptics.ImpactFeedbackStyle.Heavy);
       flashHit();
       showHit(isPerfect, boss.themeColor);
 
@@ -1051,7 +1067,7 @@ export default function GameScreen() {
 
       const phase = getBossPhase(boss.targetHits, remaining);
       if (isNewPhase) {
-        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+        hapticNotification(Haptics.NotificationFeedbackType.Warning);
         showNearMiss(`PHASE ${phase + 1}`);
       }
 
@@ -1096,7 +1112,7 @@ export default function GameScreen() {
   const handleTap = async () => {
     if (gameState === 'CASHED_OUT' && !isWinSkipped && Date.now() < winEndsAt.current) { setIsWinSkipped(true); return; }
     if (gameState === 'START' || gameState === 'CASHED_OUT') { await requestStartGame(); return; }
-    if (gameState === 'TUTORIAL') { setGameState('PLAYING'); startRotation(getSpeedDuration(combo), 1); return; }
+    if (gameState === 'TUTORIAL') { setGameState('PLAYING'); startRotation(getSpeedDuration(combo), direction); return; }
     
     if (gameState === 'MINE_TUTORIAL') { setGameState('PLAYING'); startRotation(getSpeedDuration(combo), direction); return; }
     
@@ -1183,8 +1199,8 @@ export default function GameScreen() {
         await hapticNotification(Haptics.NotificationFeedbackType.Success);
         
         if (isDiamondTarget) {
-          updateAndPersistDiamonds(3);
-          setRunDiamondsEarned((d) => d + 3);
+          updateAndPersistDiamonds(diamondGain + 2);
+          setRunDiamondsEarned((d) => d + diamondGain + 2);
           const reward = Math.floor(BASE_REWARD * currentMultiplier * perfectScale);
           setScore((s) => s + reward);
           playScoreAnimation(reward);
@@ -1218,13 +1234,14 @@ export default function GameScreen() {
       let nextDuration = getSpeedDuration(newCombo);
 
       if (isFirewallActive) {
-        if (newCombo > 0 && Math.random() < 0.35) { 
-          showFirewallWarning(Math.random() > 0.5 ? 'New route' : 'Speed glitch');
-          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy); 
-          nextDirection = Math.random() > 0.5 ? 1 : -1;
-          nextDuration *= (Math.random() > 0.5 ? 0.6 : 1.4); 
+        if (firewallChange === 'reverse') {
+          nextDirection = -direction;
           setDirection(nextDirection);
         }
+        if (firewallChange === 'fast') nextDuration *= 0.8;
+        if (firewallChange === 'slow') nextDuration *= 1.25;
+        if (firewallChange) hapticImpact(Haptics.ImpactFeedbackStyle.Heavy);
+        setFirewallChange(pickFirewallChange());
       } else {
         if (newCombo % 5 === 0) {
           nextDirection = direction === 1 ? -1 : 1;
@@ -1234,13 +1251,14 @@ export default function GameScreen() {
 
       const riskInterval = activeWorld.id === 'blood' ? 5 : 10;
       
-      if (isEndingOverdrive) {
+      // Diamonds are safe the moment they are won, so Diamond Mine has nothing to cash out or risk.
+      if (isEndingOverdrive && activeWorld.id !== 'diamond_world') {
         await enterRiskMode(); 
         return;
       } else if (newCombo > 0 && newCombo % 40 === 0) {
         setOverdriveHitsLeft(10);
         showFirewallWarning('Overdrive');
-        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        hapticNotification(Haptics.NotificationFeedbackType.Success);
       } else if (!isOverdrive && newCombo % riskInterval === 0 && activeWorld.id !== 'diamond_world') { 
         if (activeWorld.id === 'cyber') {
           const newMult = multiplier * 2;
@@ -1329,7 +1347,9 @@ export default function GameScreen() {
 
   const sceneColor = gameState === 'CASHED_OUT' ? COLORS.gold : modeColor;
 
-  const isDirectionWarning = (gameState === 'PLAYING' || gameState === 'BOSS_BATTLE') && combo > 0 && (combo + 1) % 5 === 0;
+  const nextChange = isFirewallActive
+    ? firewallChange && { reverse: 'Reversing next', fast: 'Faster next', slow: 'Slower next' }[firewallChange]
+    : combo > 0 && (combo + 1) % 5 === 0 ? 'Reversing next' : null;
   
   const canTapVault = ['PLAYING', 'START', 'CASHED_OUT', 'TUTORIAL', 'MINE_TUTORIAL', 'BOSS_BATTLE'].includes(gameState);
 
@@ -1357,7 +1377,7 @@ export default function GameScreen() {
           focusTapsLeft={focusTapsLeft}
           focusAnimStyle={focusAnimStyle}
           combo={combo}
-          isDirectionWarning={isDirectionWarning}
+          nextChange={nextChange}
           nearMissText={nearMissText}
           runDiamondsEarned={runDiamondsEarned} 
           currentRewardTier={currentRewardTier} 
@@ -1458,7 +1478,7 @@ export default function GameScreen() {
           setDailyModal={setDailyModal}
           handleClaimDaily={handleClaimDaily}
           hackerRank={getHackerRank(totalHeists, lifetimeMaxCombo)}
-          isFirewallActive={isFirewallActive}
+          onFirewallChoice={startGame}
           bank={bank}
           rankUpModal={rankUpModal}
           setRankUpModal={setRankUpModal}

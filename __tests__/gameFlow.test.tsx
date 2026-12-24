@@ -8,6 +8,9 @@ import { Stack, router } from 'expo-router';
 let mockStore: Record<string, string> = {};
 let mockAngle = 0;
 let mockTricks = false;
+let mockFirewall = false;
+let mockChange: string | null = null;
+const mockHaptics = jest.fn();
 
 jest.mock('expo-secure-store', () => ({
   getItemAsync: async (key: string) => mockStore[key] ?? null,
@@ -15,8 +18,8 @@ jest.mock('expo-secure-store', () => ({
   deleteItemAsync: async (key: string) => { delete mockStore[key]; },
 }));
 jest.mock('expo-haptics', () => ({
-  impactAsync: async () => {},
-  notificationAsync: async () => {},
+  impactAsync: async (style: string) => mockHaptics(style),
+  notificationAsync: async (type: string) => mockHaptics(type),
   ImpactFeedbackStyle: { Light: 'light', Medium: 'medium', Heavy: 'heavy' },
   NotificationFeedbackType: { Success: 'success', Error: 'error', Warning: 'warning' },
 }));
@@ -66,12 +69,13 @@ jest.mock('react-native-google-mobile-ads', () => {
 // The pointer always reads 0 degrees here: a target at 0 is a hit, a target at 180 is a miss.
 jest.mock('../targetPicker', () => ({
   pickTargetAngle: () => mockAngle, pickIsDiamond: () => false,
-  pickBossTrick: (chance: number) => mockTricks && chance > 0, pickJumpLead: () => 180 }));
+  pickBossTrick: (chance: number) => mockTricks && chance > 0, pickJumpLead: () => 180,
+  pickFirewall: () => mockFirewall, pickFirewallChange: () => mockChange }));
 
 import GameScreen from '../app/index';
 import BossesScreen from '../app/bosses';
 import SettingsScreen from '../app/settings';
-import { todayKey } from '../gameHelpers';
+import { setHapticsEnabledCache, todayKey } from '../gameHelpers';
 
 const mockPlayed: string[] = jest.requireMock('../sound').played;
 
@@ -85,6 +89,8 @@ const settle = async (ms = 40) => {
 const start = async (saved: Record<string, string> = {}) => {
   mockAngle = 0;
   mockTricks = false;
+  mockFirewall = false;
+  mockChange = null;
   mockStore = {
     has_seen_tutorial: 'true', has_seen_core_tutorial: 'true', has_seen_risk_tutorial: 'true',
     has_seen_mine_tutorial: 'true',
@@ -265,6 +271,78 @@ describe('power-ups', () => {
     await useShield();
     expect(mockStore.inv_smart_shield).toBe('2');
   });
+});
+
+describe('speed of the pointer', () => {
+  const lastTurnMs = (spy: jest.SpyInstance) =>
+    spy.mock.calls.filter(([to, config]) => Math.abs(to) >= 360 && config?.duration).pop()?.[1].duration;
+
+  it('comes back when Time Freeze ends, without another tap', async () => {
+    const spy = jest.spyOn(require('react-native-reanimated'), 'withTiming');
+    await start({ inv_time_freeze: '1' });
+    await tap();
+    await settle();
+    expect(lastTurnMs(spy)).toBe(2000);
+    await press('Arsenal');
+    await act(async () => { fireEvent.press(screen.getByLabelText('Time Freeze')); });
+    await settle();
+    expect(lastTurnMs(spy)).toBe(5000);
+    await settle(3100);
+    expect(lastTurnMs(spy)).toBe(2000);
+  });
+
+  it('is higher from the first turn of a Firewall heist', async () => {
+    const spy = jest.spyOn(require('react-native-reanimated'), 'withTiming');
+    await start({ stat_games_firewall: '9' });
+    mockFirewall = true;
+    await press('START HEIST');
+    await press('TAKE IT');
+    expect(lastTurnMs(spy)).toBe(1600);
+  });
+});
+
+describe('firewall', () => {
+  it('asks first, pays what it says and shows each change one hit ahead', async () => {
+    await start({ stat_games_firewall: '9' });
+    mockFirewall = true;
+    await press('START HEIST');
+    expect(screen.getByText('Firewall heist')).toBeTruthy();
+    expect(mockStore.stat_games_firewall).toBe('0');
+    await press('TAKE IT');
+    mockChange = 'fast';
+    await tap();
+    expect(screen.getByText('$100')).toBeTruthy();
+    expect(screen.getByText('Faster next')).toBeTruthy();
+    mockChange = null;
+    await tap();
+    expect(screen.queryByText('Faster next')).toBeNull();
+  });
+
+  it('can be refused', async () => {
+    await start({ stat_games_firewall: '9' });
+    mockFirewall = true;
+    await press('START HEIST');
+    await press('Play a normal heist');
+    await tap();
+    expect(screen.getByText('$25')).toBeTruthy();
+  });
+
+  it('is not offered in the first heists', async () => {
+    await start({ stat_games_firewall: '3' });
+    mockFirewall = true;
+    await press('START HEIST');
+    expect(screen.queryByText('Firewall heist')).toBeNull();
+  });
+});
+
+it('never vibrates when vibration is off', async () => {
+  await start({ settings_haptics_enabled: 'false', pending_boss_battle: 'boss_mainframe' });
+  await act(async () => { setHapticsEnabledCache(false); });
+  mockHaptics.mockClear();
+  for (let i = 0; i < 20; i++) await tap();
+  expect(screen.getByText('The Mainframe beaten')).toBeTruthy();
+  expect(mockHaptics).not.toHaveBeenCalled();
+  setHapticsEnabledCache(true);
 });
 
 describe('boss fights', () => {
