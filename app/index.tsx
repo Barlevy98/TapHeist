@@ -16,7 +16,6 @@ import * as SecureStore from 'expo-secure-store';
 import * as Haptics from 'expo-haptics';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { RewardedAd, RewardedAdEventType, InterstitialAd, AdEventType, TestIds } from 'react-native-google-mobile-ads';
-import * as StoreReview from 'expo-store-review';
 
 import { retryAdLoads } from '../adRetry';
 import { GAMES_BETWEEN_ADS, loadAd, showAd } from '../ads';
@@ -50,6 +49,9 @@ import {
   saveBossPrizeDay,
   getWorldTurnMs,
   isPerfectHit,
+  PRACTICE_HITS,
+  GREEN_ONLY_HITS,
+  getFirstHeistHint,
   APP_STORE_URL,
   PERFECT_BONUS,
   getBloodMoonZoneScale,
@@ -58,6 +60,7 @@ import {
 } from '../gameHelpers';
 import { playHit, playSound, resumeMusic, setMusicLevel } from '../sound';
 import { getDailyNumber, loadDaily } from '../dailyVault';
+import { askForReview, canAskForReview, GoodMoment } from '../reviewPrompt';
 import { getWorldEasing, repeatHistory } from '../worldRules';
 import { captureRef } from 'react-native-view-shot';
 import { WorldScene } from '../components/WorldScene';
@@ -151,7 +154,8 @@ export default function GameScreen() {
   const [hasSeenDiamondTutorial, setHasSeenDiamondTutorial] = useState(true);
   const [dynamicZoneScale, setDynamicZoneScale] = useState(1);
 
-  const [introStep, setIntroStep] = useState<number | null>(null);
+  const [isNewPlayer, setIsNewPlayer] = useState(false); // until the end of the first heist
+  const bestComboAtStart = useRef(0);
   const [showRiskTutorial, setShowRiskTutorial] = useState(false);
   const [nearMissText, setNearMissText] = useState<string | null>(null);
   
@@ -375,6 +379,7 @@ export default function GameScreen() {
     let finalDuration = getWorldTurnMs(activeWorld.id, currentCombo);
     
     if (isFirewall) finalDuration *= 0.8;
+    if (isNewPlayer && currentCombo < PRACTICE_HITS) finalDuration *= 1.3;
     
     if (frozen) finalDuration *= 2.5; 
     
@@ -481,7 +486,7 @@ export default function GameScreen() {
       setDiamonds(currentDiamonds);
       setHasSeenDiamondTutorial(!!tutSeen);
       setHasSeenMineTutorial(!!mineSeen);
-      setIntroStep(coreSeen === 'true' ? 3 : 0);
+      setIsNewPlayer(coreSeen !== 'true' && !Number(savedTotalHeists ?? 0));
 
       setActiveSkin(SKINS.find((s) => s.id === savedSkinId) ?? SKINS[0]);
       setActiveWorld(WORLDS.find((w) => w.id === savedWorldId) ?? WORLDS[0]);
@@ -578,14 +583,16 @@ export default function GameScreen() {
 
   const pulseSuccess = () => { successPulse.value = withSequence(withTiming(1.08, { duration: 200 }), withTiming(1, { duration: 300 })); };
 
-  const advanceIntro = async () => {
-    await hapticImpact(Haptics.ImpactFeedbackStyle.Light);
-    if (introStep === null || introStep >= 2) {
-      await SecureStore.setItemAsync(STORAGE_KEYS.coreTutorial, 'true');
-      setIntroStep(3);
-      return;
-    }
-    setIntroStep(introStep + 1);
+  const endFirstHeist = () => {
+    if (!isNewPlayer) return;
+    setIsNewPlayer(false);
+    SecureStore.setItemAsync(STORAGE_KEYS.coreTutorial, 'true');
+  };
+
+  // Only after a win, never together with an ad or a new rank.
+  const planReview = async (moment: GoodMoment) => {
+    if (gamesSinceAd >= GAMES_BETWEEN_ADS || !(await canAskForReview(moment))) return;
+    reviewTimer.current = setTimeout(() => { askForReview().catch(() => {}); }, WIN_SHOW_MS);
   };
 
   const dismissRiskTutorial = async () => {
@@ -613,7 +620,9 @@ export default function GameScreen() {
     setDecoyAngle(computeSafeDecoyAngle(newAngle, effectiveZoneSize, effectiveCombo));
     
     const totalDiamondChance = DIAMOND_CHANCE + (diamondBonus / 100);
-    const isDiamond = activeWorld.id === 'diamond_world' ? true : pickIsDiamond(totalDiamondChance);
+    // The first targets are always green, as the hint says.
+    const isLearning = isNewPlayer && effectiveCombo < GREEN_ONLY_HITS;
+    const isDiamond = activeWorld.id === 'diamond_world' || (!isLearning && pickIsDiamond(totalDiamondChance));
     setIsDiamondTarget(isDiamond);
 
     if (isDiamond && !hasSeenDiamondTutorial) {
@@ -704,7 +713,6 @@ export default function GameScreen() {
   };
 
   const startGame = async (firewallChoice?: boolean) => {
-    if (introStep !== null && introStep < 3) return;
     if (firewallChoice === undefined) {
       const picked = rollSpecial();
       if (picked) { setSpecial(picked); setGameState('SPECIAL_OFFER'); return; }
@@ -732,6 +740,7 @@ export default function GameScreen() {
     setOverdriveHitsLeft(0);
     
     setStartRank(getHackerRank(totalHeists, lifetimeMaxCombo));
+    bestComboAtStart.current = lifetimeMaxCombo;
 
     setIsShieldActive(false);
     setFocusTapsLeft(0);
@@ -797,11 +806,6 @@ export default function GameScreen() {
   };
 
   const requestStartGame = async () => {
-    if (introStep !== null && introStep < 3) {
-      await startGame();
-      return;
-    }
-    
     if (gamesSinceAd >= GAMES_BETWEEN_ADS && interstitialLoaded) {
       setGamesSinceAd(0);
       try {
@@ -936,9 +940,9 @@ export default function GameScreen() {
 
     awardRankUp(newHeists, lifetimeMaxCombo, WIN_SHOW_MS);
     
-    if (score >= 50000 && (await StoreReview.hasAction())) {
-      reviewTimer.current = setTimeout(() => StoreReview.requestReview(), WIN_SHOW_MS);
-    }
+    const isNewBest = bestComboAtStart.current >= PRACTICE_HITS && lifetimeMaxCombo > bestComboAtStart.current;
+    if (isNewBest && getHackerRank(newHeists, lifetimeMaxCombo) === startRank) await planReview('new best combo');
+    endFirstHeist();
 
     setIsWinSkipped(false);
     winEndsAt.current = Date.now() + WIN_SHOW_MS;
@@ -1009,6 +1013,7 @@ export default function GameScreen() {
     updateStatsRecord(STORAGE_KEYS.bestRunDiamonds, runDiamondsEarned);
 
     awardRankUp(newHeists, lifetimeMaxCombo);
+    endFirstHeist();
     
     closeInventory();
     targetOpacity.value = 1; 
@@ -1038,7 +1043,9 @@ export default function GameScreen() {
     if (!isReplay) {
       await SecureStore.setItemAsync(STORAGE_KEYS.defeatedBosses, JSON.stringify([...defeated, boss.id]));
     }
-    awardRankUp(totalHeists, Math.max(lifetimeMaxCombo, combo + 1), WIN_SHOW_MS);
+    const bestCombo = Math.max(lifetimeMaxCombo, combo + 1);
+    if (!isReplay && getHackerRank(totalHeists, bestCombo) === startRank) await planReview('first boss win');
+    awardRankUp(totalHeists, bestCombo, WIN_SHOW_MS);
     closeInventory();
     setGameState('BOSS_DEFEATED');
   };
@@ -1328,6 +1335,14 @@ export default function GameScreen() {
       playSound(isShieldActive ? 'shield' : 'miss');
       await hapticNotification(Haptics.NotificationFeedbackType.Error);
 
+      // Nobody should lose their very first heist before they know the game.
+      if (isNewPlayer && combo < PRACTICE_HITS) {
+        flashMiss();
+        showNearMiss('Missed! Try again');
+        startRotation(getSpeedDuration(combo), direction);
+        return;
+      }
+
       if (isShieldActive) {
         setIsShieldActive(false);
         cancelAnimation(shieldScale); shieldScale.value = 1;
@@ -1375,7 +1390,7 @@ export default function GameScreen() {
 
   const nextChange = isFirewallActive
     ? firewallChange && { reverse: 'Reversing next', fast: 'Faster next', slow: 'Slower next' }[firewallChange]
-    : combo > 0 && (combo + 1) % 5 === 0 ? 'Reversing next' : null;
+    : combo > 0 && (combo + 1) % 5 === 0 ? 'Reversing next' : isNewPlayer && gameState === 'PLAYING' ? getFirstHeistHint(combo) : null;
   
   const canTapVault = ['PLAYING', 'START', 'CASHED_OUT', 'TUTORIAL', 'MINE_TUTORIAL', 'BOSS_BATTLE'].includes(gameState);
 
@@ -1460,7 +1475,7 @@ export default function GameScreen() {
           </Animated.View>
         </Pressable>
 
-        <TacticalArsenal 
+        {!isNewPlayer && <TacticalArsenal 
           gameState={gameState}
           inventory={inventory}
           isInventoryOpen={isInventoryOpen}
@@ -1472,7 +1487,7 @@ export default function GameScreen() {
           bagItem1Style={bagItem1Style}
           bagItem2Style={bagItem2Style}
           bagItem3Style={bagItem3Style}
-        />
+        />}
 
         <GameUI 
           gameState={gameState}
@@ -1498,8 +1513,7 @@ export default function GameScreen() {
           handleShareResult={handleShareResult}
           onRevive={() => { showAd(rewardedAd).catch((e) => console.log('No ad', e)); }}
           successPulseStyle={successPulseStyle}
-          introStep={introStep}
-          advanceIntro={advanceIntro}
+          isNewPlayer={isNewPlayer}
           dailyModal={dailyModal}
           setDailyModal={setDailyModal}
           handleClaimDaily={handleClaimDaily}

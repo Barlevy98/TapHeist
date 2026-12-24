@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Dimensions, StyleSheet, Text, View, TouchableOpacity } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { useRouter } from 'expo-router';
-import { CORE_TUTORIAL_STEPS, formatNumber, titleCase } from '../gameHelpers';
+import { formatNumber, NextUnlock, titleCase } from '../gameHelpers';
 import { SKINS } from '../gamedata';
 import { BOSS_PHASES, getBossPhase } from '../bossFight';
 import { COLORS, FONT } from '../theme';
@@ -39,8 +39,7 @@ export default function GameUI({
   handleShareResult,
   onRevive,
   successPulseStyle,
-  introStep,
-  advanceIntro,
+  isNewPlayer = false,
   dailyModal,
   setDailyModal,
   handleClaimDaily,
@@ -142,7 +141,7 @@ export default function GameUI({
               <>
                 <Button label="NEXT HEIST" color={COLORS.gold} onPress={startGame} />
                 <Button label="Share this heist" color="#FFFFFF" outline small onPress={handleShareResult} />
-                <LinkRow color="#FFFFFF" onShop={() => router.push('/shop')} onMenu={goHome} />
+                <LinkRow goal={mainNextUnlock} color="#FFFFFF" onShop={() => router.push('/shop')} onMenu={goHome} />
               </>
             )}
           </View>
@@ -160,20 +159,12 @@ export default function GameUI({
             </Text>
             <Text style={[styles.endText, { color: activeWorld.textPrimary, opacity: 0.75, marginTop: -8 }]}>Best combo {runMaxCombo}</Text>
             <Button label="RETRY" color={COLORS.target} onPress={startGame} />
-            <LinkRow color={activeWorld.textPrimary} onShop={() => router.push('/shop')} onMenu={goHome} />
+            <LinkRow goal={mainNextUnlock} color={activeWorld.textPrimary} onShop={() => router.push('/shop')} onMenu={goHome} />
           </View>
         )}
       </View>
 
-      {introStep !== null && introStep < 3 && gameState === 'START' && (
-        <Popup title={CORE_TUTORIAL_STEPS[introStep].title}>
-          <Text style={styles.popupText}>{CORE_TUTORIAL_STEPS[introStep].text}</Text>
-          <Button small label={introStep < 2 ? 'Next' : 'Start heist'} color={COLORS.target} onPress={advanceIntro} />
-          <Text style={[TEXT.small, { textAlign: 'center' }]}>{introStep + 1} / 3</Text>
-        </Popup>
-      )}
-
-      {dailyModal.visible && gameState === 'START' && introStep !== null && introStep >= 3 && (
+      {dailyModal.visible && gameState === 'START' && !isNewPlayer && (
         <Popup title="Daily bonus" color={COLORS.gold}>
           <Text style={styles.popupText}>Day {dailyModal.streak} in a row</Text>
           <View style={styles.prizes}>
@@ -226,10 +217,17 @@ function Loot({ amount, isDiamonds, isSkipped }: { amount: number; isDiamonds: b
   );
 }
 
-function LinkRow({ color, onShop, onMenu }: { color: string; onShop: () => void; onMenu: () => void }) {
+// The way to the shop shows what the player is saving for.
+function getGoalText(goal?: NextUnlock | null): string {
+  if (!goal) return 'Shop';
+  if (goal.missing === 0) return `Buy ${titleCase(goal.name)}`;
+  return `${titleCase(goal.name)}: ${goal.currency === 'cash' ? `$${formatNumber(goal.missing)}` : `${formatNumber(goal.missing)} diamonds`} to go`;
+}
+
+function LinkRow({ goal, color, onShop, onMenu }: { goal?: NextUnlock | null; color: string; onShop: () => void; onMenu: () => void }) {
   return (
     <View style={styles.linkRow}>
-      <TouchableOpacity accessibilityRole="button" onPress={onShop} style={styles.link}><Text style={[styles.linkText, { color }]}>Shop</Text></TouchableOpacity>
+      <TouchableOpacity accessibilityRole="button" onPress={onShop} style={styles.link}><Text style={[styles.linkText, { color: goal?.missing === 0 ? COLORS.gold : color }]}>{getGoalText(goal)}</Text></TouchableOpacity>
       <TouchableOpacity accessibilityRole="button" onPress={onMenu} style={styles.link}><Text style={[styles.linkText, { color }]}>Menu</Text></TouchableOpacity>
     </View>
   );

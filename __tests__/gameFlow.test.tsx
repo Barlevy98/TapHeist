@@ -9,8 +9,10 @@ let mockStore: Record<string, string> = {};
 let mockAngle = 0;
 let mockTricks = false;
 let mockSpecial: string | null = null;
+let mockDiamond = false;
 let mockChange: string | null = null;
 const mockHaptics = jest.fn();
+const mockReview = jest.fn();
 
 jest.mock('expo-secure-store', () => ({
   getItemAsync: async (key: string) => mockStore[key] ?? null,
@@ -24,7 +26,7 @@ jest.mock('expo-haptics', () => ({
   NotificationFeedbackType: { Success: 'success', Error: 'error', Warning: 'warning' },
 }));
 jest.mock('react-native-view-shot', () => ({ captureRef: async () => 'file:///heist.png' }));
-jest.mock('expo-store-review', () => ({ hasAction: async () => false, requestReview: () => {} }));
+jest.mock('expo-store-review', () => ({ hasAction: async () => true, requestReview: async () => mockReview() }));
 jest.mock('../sound', () => {
   const played: string[] = [];
   return {
@@ -68,7 +70,7 @@ jest.mock('react-native-google-mobile-ads', () => {
 });
 // The pointer always reads 0 degrees here: a target at 0 is a hit, a target at 180 is a miss.
 jest.mock('../targetPicker', () => ({
-  pickTargetAngle: () => mockAngle, pickIsDiamond: () => false,
+  pickTargetAngle: () => mockAngle, pickIsDiamond: () => mockDiamond,
   pickBossTrick: (chance: number) => mockTricks && chance > 0, pickJumpLead: () => 180,
   pickSpecial: () => mockSpecial, pickFirewallChange: () => mockChange }));
 
@@ -90,6 +92,8 @@ const start = async (saved: Record<string, string> = {}) => {
   mockAngle = 0;
   mockTricks = false;
   mockSpecial = null;
+  mockDiamond = false;
+  mockReview.mockClear();
   mockChange = null;
   mockStore = {
     has_seen_tutorial: 'true', has_seen_core_tutorial: 'true', has_seen_risk_tutorial: 'true',
@@ -249,6 +253,74 @@ describe('perfect hits', () => {
     expect(screen.getByText('PERFECT')).toBeTruthy();
     expect(screen.getByText('$62')).toBeTruthy();
     expect(mockPlayed).toContain('perfect');
+  });
+});
+
+describe('first heist', () => {
+  const fresh = { has_seen_core_tutorial: '', stat_total_heists: '0', last_daily_claim_date: '' };
+
+  it('starts at once, explains on the way and forgives misses until the first choice', async () => {
+    await start(fresh);
+    expect(screen.queryByText('Daily bonus')).toBeNull();
+    await press('START HEIST');
+    expect(screen.getByText('Tap when the pointer is on green')).toBeTruthy();
+    await tap();
+    mockAngle = 180;
+    await tap(); // a hit that puts the next target out of reach
+    await tap();
+    expect(screen.getByText('Missed! Try again')).toBeTruthy();
+    expect(screen.queryByText('RETRY')).toBeNull();
+    expect(screen.getByText('$50')).toBeTruthy();
+  });
+
+  it('explains diamonds only after the first few hits', async () => {
+    await start({ ...fresh, has_seen_tutorial: '' });
+    mockDiamond = true;
+    await tap();
+    for (let i = 0; i < 3; i++) await tap();
+    expect(screen.queryByText('Diamond target')).toBeNull();
+    await tap();
+    expect(screen.getByText('Diamond target')).toBeTruthy();
+  });
+
+  it('is over after the first cash out, and the next goal is shown', async () => {
+    await start({ ...fresh, vault_bank: '0' });
+    await tap();
+    for (let i = 0; i < 10; i++) await tap();
+    await press(/CASH OUT/);
+    expect(mockStore.has_seen_core_tutorial).toBe('true');
+    expect(screen.getByText('Buy Neon Pink')).toBeTruthy(); // the first pointer, after one heist
+  });
+
+  it('shows how much is missing for the next goal after a loss', async () => {
+    await start({ vault_bank: '0' });
+    await tap();
+    await missNext();
+    expect(screen.getByText(/^Neon Pink: \$\d+ to go$/)).toBeTruthy();
+  });
+});
+
+describe('rating window', () => {
+  const beatBest = async (saved: Record<string, string>) => {
+    await start({ stat_maxCombo: '12', stat_total_heists: '11', stat_sessions: '3', ...saved });
+    await tap();
+    for (let i = 0; i < 10; i++) await tap();
+    await press(/RISK IT/);
+    for (let i = 0; i < 10; i++) await tap();
+    await press(/CASH OUT/);
+    await settle(1800);
+  };
+
+  it('comes after a new best combo, from the third session', async () => {
+    await beatBest({ stat_total_heists: '30' });
+    expect(mockReview).toHaveBeenCalledTimes(1);
+  });
+
+  it('stays away in the first sessions, soon after the last time, and together with a new rank', async () => {
+    await beatBest({ stat_total_heists: '30', stat_sessions: '2' });
+    await beatBest({ stat_total_heists: '30', last_review_ask: String(Date.now()) });
+    await beatBest({}); // 20 in a row is a new rank here
+    expect(mockReview).not.toHaveBeenCalled();
   });
 });
 
