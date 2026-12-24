@@ -15,6 +15,7 @@ const EFFECTS = {
   hit8: require('./assets/sounds/hit8.wav'),
   hit9: require('./assets/sounds/hit9.wav'),
   diamond: require('./assets/sounds/diamond.wav'),
+  perfect: require('./assets/sounds/perfect.wav'),
   armor: require('./assets/sounds/armor.wav'),
   miss: require('./assets/sounds/miss.wav'),
   mine: require('./assets/sounds/mine.wav'),

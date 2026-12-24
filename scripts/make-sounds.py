@@ -89,6 +89,8 @@ def make_effects():
         save(f"hit{i}", mix(0.42, (0, pluck(note), 1), (0, tick(), 0.5)), 0.6)
 
     save("diamond", mix(0.7, (0, pluck(88, 0.5, 6), 0.8), (0.06, pluck(93, 0.5, 6), 0.8), (0.12, pluck(100, 0.55, 5), 0.7)), 0.55)
+    # Plays together with the note of the hit, so it is only a high shimmer.
+    save("perfect", mix(0.5, (0, pluck(93, 0.45, 8, 0.6), 0.7), (0.05, pluck(100, 0.45, 8, 0.6), 0.6)), 0.3)
     save("armor", mix(0.4, (0, pluck(57, 0.4, 12, 2.2), 1), (0, noise(0.12, 1500, 7000) * np.exp(-40 * clock(0.12)), 0.8)), 0.65)
     save("miss", mix(0.75, (0, slide(260, 70, 0.6, 4), 1), (0, thud(0.6), 0.9), (0, noise(0.25, 200, 2200) * np.exp(-16 * clock(0.25)), 0.5)), 0.75)
     save("mine", mix(0.9, (0, thud(0.9, 38), 1.2), (0, noise(0.8, 40, 1600) * np.exp(-7 * clock(0.8)), 1)), 0.8)

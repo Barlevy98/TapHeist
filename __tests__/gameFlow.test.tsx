@@ -232,6 +232,20 @@ describe('home', () => {
   });
 });
 
+describe('perfect hits', () => {
+  it('pay half more in the middle of the target', async () => {
+    await start();
+    await tap();
+    mockAngle = -22.5; // the pointer at 0 is now the middle of the next target
+    await tap(); // $25
+    expect(screen.queryByText('PERFECT')).toBeNull();
+    await tap(); // $25 and half of it
+    expect(screen.getByText('PERFECT')).toBeTruthy();
+    expect(screen.getByText('$62')).toBeTruthy();
+    expect(mockPlayed).toContain('perfect');
+  });
+});
+
 describe('power-ups', () => {
   it('work once per heist, so shields cannot buy an endless run', async () => {
     await start({ inv_smart_shield: '3' });

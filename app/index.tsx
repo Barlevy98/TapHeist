@@ -4,6 +4,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Animated, {
   useSharedValue,
   withRepeat,
+  withDelay,
+  ReduceMotion,
   withTiming,
   withSequence,
   Easing,
@@ -47,6 +49,8 @@ import {
   getBossPrizeDays,
   saveBossPrizeDay,
   getWorldTurnMs,
+  isPerfectHit,
+  PERFECT_BONUS,
   getBloodMoonZoneScale,
   todayKey,
   applyMineHit
@@ -54,6 +58,7 @@ import {
 import { playHit, playSound, resumeMusic, setMusicLevel } from '../sound';
 import { captureRef } from 'react-native-view-shot';
 import { WorldScene } from '../components/WorldScene';
+import type { Hit } from '../components/HitBurst';
 import VaultOpen, { getLootTier, VAULT_OPEN_MS } from '../components/VaultOpen';
 import { COLORS, mixColors } from '../theme';
 import { pickTargetAngle, pickIsDiamond, pickBossTrick, pickJumpLead } from '../targetPicker';
@@ -70,6 +75,7 @@ const DIAMOND_CHANCE = 0.20;
 const WIN_SHOW_MS = VAULT_OPEN_MS; // nothing covers a win before it has played out
 const NEAR_MISS_MULTIPLIER = 1.35;
 const HIT_BUFFER = 0.8;
+const PERFECT_PAUSE_MS = 60;
 const DYNAMIC_COMBO_THRESHOLD = 60;
 const DYNAMIC_DRIFT_DEGREES = 18;
 const MIN_DYNAMIC_ZONE_SIZE = 14;
@@ -282,6 +288,7 @@ export default function GameScreen() {
   const successPulse = useSharedValue(1);
   
   const [lastRewardEarned, setLastRewardEarned] = useState(0);
+  const [lastHit, setLastHit] = useState<Hit | null>(null);
   const [lastRewardIsDiamond, setLastRewardIsDiamond] = useState(false);
   const nearMissTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -329,7 +336,9 @@ export default function GameScreen() {
           easing: Easing.inOut(Easing.sin),
         }),
         -1,
-        true
+        true,
+        undefined,
+        ReduceMotion.Never // a target that moves is part of the game, not decoration
       );
     });
   }, [dynamicTargetOffset]);
@@ -524,7 +533,12 @@ export default function GameScreen() {
     floatAnim.value = 0;
     floatOpacity.value = 1;
     floatAnim.value = withTiming(-60, { duration: 600, easing: Easing.out(Easing.quad) });
-    floatOpacity.value = withTiming(0, { duration: 600 });
+    floatOpacity.value = withTiming(0, { duration: 600, reduceMotion: ReduceMotion.Never });
+  };
+
+  const showHit = (isPerfect: boolean, color: string) => {
+    setLastHit((hit) => ({ id: (hit?.id ?? 0) + 1, angle: normalizeAngle(rotation.value), isPerfect, color: isPerfect ? COLORS.gold : color }));
+    if (isPerfect) playSound('perfect');
   };
 
   const flashHit = () => { hitFlash.value = 0.55; hitFlash.value = withTiming(0, { duration: 220 }); };
@@ -594,7 +608,7 @@ export default function GameScreen() {
     if (activeWorld.id === 'zk_vault' || isFirewallActive) {
       cancelAnimation(targetOpacity);
       targetOpacity.value = 1;
-      targetOpacity.value = withSequence(withTiming(1, { duration: 400 }), withTiming(0, { duration: 250 }));
+      targetOpacity.value = withSequence(ReduceMotion.Never, withTiming(1, { duration: 400 }), withTiming(0, { duration: 250 }));
     } else {
       cancelAnimation(targetOpacity);
       targetOpacity.value = 1;
@@ -626,7 +640,7 @@ export default function GameScreen() {
 
     if (hasTrick && boss.trick === 'jump') {
       const blink = JUMP_DELAY_MS / 6;
-      targetOpacity.value = withRepeat(withSequence(withTiming(0.3, { duration: blink }), withTiming(1, { duration: blink })), 3);
+      targetOpacity.value = withRepeat(withSequence(withTiming(0.3, { duration: blink }), withTiming(1, { duration: blink })), 3, false, undefined, ReduceMotion.Never);
       jumpTimer.current = setTimeout(() => {
         jumpTimer.current = null;
         const landing = getJumpAngle(rotation.value, angle, zone, dir, pickJumpLead());
@@ -635,8 +649,8 @@ export default function GameScreen() {
     }
   };
 
-  const spinForBoss = (boss: Boss, hitsLeft: number, dir: number) => {
-    startRotation(getBossPace(boss, hitsLeft, ZONE_SIZE).duration * (isFrozenRef.current ? 2.5 : 1), dir);
+  const spinForBoss = (boss: Boss, hitsLeft: number, dir: number, pauseMs = 0) => {
+    startRotation(getBossPace(boss, hitsLeft, ZONE_SIZE).duration * (isFrozenRef.current ? 2.5 : 1), dir, pauseMs);
   };
 
   const toggleInventory = () => {
@@ -772,15 +786,17 @@ export default function GameScreen() {
     startGame();
   }, [isStartPending]);
 
-  const startRotation = (duration: number, dir: number) => {
+  // The pointer turns even when the phone asks for less motion, because without it there is no game.
+  const startRotation = (duration: number, dir: number, pauseMs = 0) => {
     cancelAnimation(rotation);
     const currentAngle = rotation.value % 360;
     rotation.value = currentAngle;
     requestAnimationFrame(() => {
-      rotation.value = withRepeat(
+      const turn = withRepeat(
         withTiming(currentAngle + 360 * dir, { duration, easing: Easing.linear }),
-        -1, false
+        -1, false, undefined, ReduceMotion.Never
       );
+      rotation.value = pauseMs > 0 ? withDelay(pauseMs, turn, ReduceMotion.Never) : turn;
     });
   };
 
@@ -982,7 +998,7 @@ export default function GameScreen() {
     setGameState('BOSS_DEFEATED');
   };
 
-  const handleBossTap = async (boss: Boss, isHit: boolean, isNearMiss: boolean) => {
+  const handleBossTap = async (boss: Boss, isHit: boolean, isNearMiss: boolean, isPerfect: boolean) => {
     cancelJump();
 
     if (isHit && isTargetArmored) {
@@ -998,6 +1014,7 @@ export default function GameScreen() {
     if (isHit) {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
       flashHit();
+      showHit(isPerfect, boss.themeColor);
 
       const nextFocusTaps = Math.max(0, focusTapsLeft - 1);
       if (focusTapsLeft > 0) {
@@ -1025,7 +1042,7 @@ export default function GameScreen() {
         updateAndPersistDiamonds(3);
         setRunDiamondsEarned((d) => d + 3);
       }
-      setScore((s) => s + BASE_REWARD * multiplier);
+      setScore((s) => s + Math.floor(BASE_REWARD * multiplier * (isPerfect ? 1 + PERFECT_BONUS : 1)));
 
       const phase = getBossPhase(boss.targetHits, remaining);
       if (isNewPhase) {
@@ -1037,7 +1054,7 @@ export default function GameScreen() {
       setDirection(nextDirection);
       recentHitCenters.current = [targetAngle + activeZoneSize / 2, ...recentHitCenters.current].slice(0, 6);
       placeBossTarget(boss, remaining, nextDirection, nextFocusTaps);
-      spinForBoss(boss, remaining, nextDirection);
+      spinForBoss(boss, remaining, nextDirection, isPerfect ? PERFECT_PAUSE_MS : 0);
       return;
     }
 
@@ -1100,10 +1117,11 @@ export default function GameScreen() {
     const currentHitBuffer = activeWorld.id === 'arctic' ? HIT_BUFFER + 1.5 : HIT_BUFFER;
 
     const isHit = angleDiff <= (activeZoneSize / 2) + currentHitBuffer;
+    const isPerfect = isPerfectHit(angleDiff, activeZoneSize);
     const isNearMiss = !isHit && angleDiff <= ((activeZoneSize / 2) + currentHitBuffer) * NEAR_MISS_MULTIPLIER;
 
     if (gameState === 'BOSS_BATTLE' && activeBoss) {
-      await handleBossTap(activeBoss, isHit, isNearMiss);
+      await handleBossTap(activeBoss, isHit, isNearMiss, isPerfect);
       return;
     }
 
@@ -1149,10 +1167,12 @@ export default function GameScreen() {
       updateStatsRecord(STORAGE_KEYS.weeklyMaxCombo, newCombo);
       
       flashHit();
+      showHit(isPerfect, isDiamondTarget ? COLORS.diamond : COLORS.target);
 
       const tier = getRewardTier(newCombo, activeWorld.id);
       const diamondGain = tier.gain;
       const currentMultiplier = isOverdrive ? multiplier * 6 : multiplier;
+      const perfectScale = isPerfect ? 1 + PERFECT_BONUS : 1;
 
       if (isFirewallActive) {
         await hapticNotification(Haptics.NotificationFeedbackType.Success);
@@ -1160,24 +1180,25 @@ export default function GameScreen() {
         if (isDiamondTarget) {
           updateAndPersistDiamonds(3);
           setRunDiamondsEarned((d) => d + 3);
-          const reward = Math.floor(BASE_REWARD * currentMultiplier);
+          const reward = Math.floor(BASE_REWARD * currentMultiplier * perfectScale);
           setScore((s) => s + reward);
           playScoreAnimation(reward);
         } else {
-          const reward = Math.floor(BASE_REWARD * (currentMultiplier * 4));
+          const reward = Math.floor(BASE_REWARD * currentMultiplier * 4 * perfectScale);
           setScore((s) => s + reward);
           playScoreAnimation(reward);
         }
       } else if (isDiamondTarget) {
         await hapticNotification(Haptics.NotificationFeedbackType.Success);
-        updateAndPersistDiamonds(diamondGain);
-        setRunDiamondsEarned((d) => d + diamondGain);
-        playScoreAnimation(diamondGain, true);
+        const diamondReward = diamondGain + (isPerfect ? 1 : 0);
+        updateAndPersistDiamonds(diamondReward);
+        setRunDiamondsEarned((d) => d + diamondReward);
+        playScoreAnimation(diamondReward, true);
       } else {
         await hapticImpact(Haptics.ImpactFeedbackStyle.Medium);
         const worldMultiplier = activeWorld.id === 'poh_vault' ? 5 : 1;
         const retroMult = activeWorld.id === 'retro' ? 1.2 : 1;
-        const reward = Math.floor(BASE_REWARD * currentMultiplier * worldMultiplier * retroMult);
+        const reward = Math.floor(BASE_REWARD * currentMultiplier * worldMultiplier * retroMult * perfectScale);
         
         setScore((s) => s + reward);
         playScoreAnimation(reward);
@@ -1230,7 +1251,7 @@ export default function GameScreen() {
       }
 
       randomizeTarget(nextZoneSizeForNextTarget, newCombo);
-      startRotation(nextDuration, nextDirection);
+      startRotation(nextDuration, nextDirection, isPerfect ? PERFECT_PAUSE_MS : 0);
     } else if (isDecoyHit) {
       playSound(isShieldActive ? 'shield' : 'mine');
       await hapticNotification(Haptics.NotificationFeedbackType.Error);
@@ -1369,6 +1390,7 @@ export default function GameScreen() {
                 modeColor={modeColor}
                 gameState={gameState}
                 hitFlashStyle={hitFlashStyle}
+                lastHit={lastHit}
                 pointerAnimatedStyle={pointerAnimatedStyle}
                 activeSkin={activeSkin}
                 currentRewardTier={currentRewardTier} 

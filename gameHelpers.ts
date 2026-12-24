@@ -310,7 +310,7 @@ export function getNextUnlock(
 }
 
 export const CORE_TUTORIAL_STEPS = [
-  { title: 'Crack the vault', text: 'Tap when your pointer hits the green zone.' },
+  { title: 'Crack the vault', text: 'Tap when your pointer hits the green zone. The bright middle pays more.' },
   { title: 'Take it or risk it', text: 'Every 10 hits you choose: cash out and keep the loot, or risk it and double the multiplier.' },
   { title: 'Do not miss', text: 'If you miss, the vault locks and you keep only 25% of the loot.' },
 ];
@@ -529,6 +529,12 @@ export function getBloodMoonZoneScale(multiplier: number, startMultiplier: numbe
   const risks = Math.max(0, Math.log2(multiplier / startMultiplier));
   return Math.max(0.55, 1 - 0.06 * risks);
 }
+
+// --- PERFECT HITS ---
+export const PERFECT_PART = 0.24; // the middle of the target that counts as perfect
+export const PERFECT_BONUS = 0.5; // extra cash, as a part of a normal hit
+
+export const isPerfectHit = (distanceFromCenter: number, zoneSize: number) => distanceFromCenter <= (zoneSize * PERFECT_PART) / 2;
 
 // --- MINES ---
 export const MINE_COMBO_LOSS = 10;
