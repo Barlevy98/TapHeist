@@ -14,7 +14,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import * as SecureStore from 'expo-secure-store';
 import * as Haptics from 'expo-haptics';
-import { useFocusEffect } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { RewardedAd, RewardedAdEventType, InterstitialAd, AdEventType, TestIds } from 'react-native-google-mobile-ads';
 import * as StoreReview from 'expo-store-review';
 
@@ -63,7 +63,7 @@ import { WorldScene } from '../components/WorldScene';
 import type { Hit } from '../components/HitBurst';
 import VaultOpen, { getLootTier, VAULT_OPEN_MS } from '../components/VaultOpen';
 import { COLORS, mixColors } from '../theme';
-import { FirewallChange, pickFirewall, pickFirewallChange, pickTargetAngle, pickIsDiamond, pickBossTrick, pickJumpLead } from '../targetPicker';
+import { FirewallChange, pickFirewallChange, pickSpecial, SpecialHeist, pickTargetAngle, pickIsDiamond, pickBossTrick, pickJumpLead } from '../targetPicker';
 import { BOSS_LIVES, JUMP_DELAY_MS, getBossPace, getBossPhase, getFakeAngles, getJumpAngle, getPhaseStart, getTrickChance } from '../bossFight';
 
 const { width, height } = Dimensions.get('window');
@@ -74,8 +74,8 @@ const ZONE_SIZE = 45;
 const BASE_REWARD = 25;
 const FAIL_REWARD_FRACTION = 0.25;
 const DIAMOND_CHANCE = 0.20;
-const FIREWALL_MIN_GAMES = 10; // heists between two Firewall offers
-const FIREWALL_CHANCE = 0.15;
+const SPECIAL_MIN_GAMES = 8; // heists between two offers
+const SPECIAL_CHANCE = 0.2;
 const WIN_SHOW_MS = VAULT_OPEN_MS; // nothing covers a win before it has played out
 const NEAR_MISS_MULTIPLIER = 1.35;
 const HIT_BUFFER = 0.8;
@@ -114,6 +114,7 @@ const interstitialAd = InterstitialAd.createForAdRequest(interstitialAdUnitId, {
 });
 
 export default function GameScreen() {
+  const router = useRouter();
 
   const [gameState, setGameState] = useState('START');
   const [score, setScore] = useState(0);
@@ -173,6 +174,7 @@ export default function GameScreen() {
   const [totalHeists, setTotalHeists] = useState(0);
   const [gamesSinceFirewall, setGamesSinceFirewall] = useState(0);
   const [isFirewallActive, setIsFirewallActive] = useState(false);
+  const [special, setSpecial] = useState<SpecialHeist>('firewall');
   const [firewallChange, setFirewallChange] = useState<FirewallChange>(null); // what the next hit changes
   
   const [overdriveHitsLeft, setOverdriveHitsLeft] = useState(0);
@@ -676,19 +678,31 @@ export default function GameScreen() {
     }
   };
 
-  // Now and then a heist can be a harder one that pays more. The player decides before it starts.
-  const isFirewallOffered = () => {
-    if (activeWorld.id === 'diamond_world') return false; // it has no cash to multiply
+  // The player always decides before a special heist starts.
+  const rollSpecial = (): SpecialHeist | null => {
     const count = gamesSinceFirewall + 1;
-    const isOffered = count >= FIREWALL_MIN_GAMES && pickFirewall(FIREWALL_CHANCE);
-    setGamesSinceFirewall(isOffered ? 0 : count);
-    SecureStore.setItemAsync(STORAGE_KEYS.gamesSinceFirewall, String(isOffered ? 0 : count));
-    return isOffered;
+    const picked = count >= SPECIAL_MIN_GAMES ? pickSpecial(SPECIAL_CHANCE) : null;
+    setGamesSinceFirewall(picked ? 0 : count);
+    SecureStore.setItemAsync(STORAGE_KEYS.gamesSinceFirewall, String(picked ? 0 : count));
+    // Diamond Mine has no cash for the Firewall to multiply.
+    return picked === 'firewall' && activeWorld.id === 'diamond_world' ? 'rush' : picked;
+  };
+
+  const answerSpecial = (isAccepted: boolean) => {
+    if (isAccepted && special === 'rush') {
+      setGameState('START'); // the home screen is waiting when the player comes back
+      router.push('/rush' as any);
+      return;
+    }
+    startGame(isAccepted);
   };
 
   const startGame = async (firewallChoice?: boolean) => {
     if (introStep !== null && introStep < 3) return;
-    if (firewallChoice === undefined && isFirewallOffered()) { setGameState('FIREWALL_OFFER'); return; }
+    if (firewallChoice === undefined) {
+      const picked = rollSpecial();
+      if (picked) { setSpecial(picked); setGameState('SPECIAL_OFFER'); return; }
+    }
     const isFirewall = firewallChoice ?? false;
     
     if (reviewTimer.current) clearTimeout(reviewTimer.current);
@@ -1478,7 +1492,8 @@ export default function GameScreen() {
           setDailyModal={setDailyModal}
           handleClaimDaily={handleClaimDaily}
           hackerRank={getHackerRank(totalHeists, lifetimeMaxCombo)}
-          onFirewallChoice={startGame}
+          special={special}
+          onSpecialAnswer={answerSpecial}
           bank={bank}
           rankUpModal={rankUpModal}
           setRankUpModal={setRankUpModal}

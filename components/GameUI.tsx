@@ -9,8 +9,14 @@ import { COLORS, FONT } from '../theme';
 import { Button } from './Button';
 import { Price } from './Price';
 import { Card, Popup, TEXT } from './Screen';
+import type { SpecialHeist } from '../targetPicker';
 import { HomePanel, HomeTitle } from './HomeScreen';
 import { useCountUp } from './VaultOpen';
+
+const SPECIALS: Record<SpecialHeist, { title: string; text: string; color: string }> = {
+  firewall: { title: 'Firewall heist', color: COLORS.mine, text: 'Smaller targets, a faster pointer and sudden changes. Cash hits pay 4 times more, and diamond targets pay 2 more diamonds.' },
+  rush: { title: 'Gold Rush', color: COLORS.gold, text: 'Hit as many targets as you can in 30 seconds. A miss costs 3 seconds, not the loot. Every 10 hits in a row pay more.' },
+};
 
 export default function GameUI({
   gameState,
@@ -39,7 +45,8 @@ export default function GameUI({
   setDailyModal,
   handleClaimDaily,
   hackerRank,
-  onFirewallChoice,
+  special,
+  onSpecialAnswer,
   bank,
   rankUpModal,
   setRankUpModal,
@@ -59,6 +66,7 @@ export default function GameUI({
     return () => { clearTimeout(timer); setBossWinReady(false); };
   }, [gameState]);
 
+  const offer = SPECIALS[(special ?? 'firewall') as SpecialHeist];
   const trophy = activeBoss && SKINS.find((s) => s.bossId === activeBoss.id);
 
   const isDiamondWorld = activeWorld.id === 'diamond_world';
@@ -74,14 +82,14 @@ export default function GameUI({
           <HomePanel nextUnlock={mainNextUnlock} missionBadge={missionBadge} isDailyDone={isDailyDone} onStart={startGame} />
         )}
 
-        {gameState === 'FIREWALL_OFFER' && (
+        {gameState === 'SPECIAL_OFFER' && (
           <View style={styles.panel}>
-            <Card color={COLORS.mine}>
-              <Text style={[styles.tipTitle, { color: COLORS.mine }]}>Firewall heist</Text>
-              <Text style={styles.popupText}>Smaller targets, a faster pointer and sudden changes. Cash hits pay 4 times more, and diamond targets pay 2 more diamonds.</Text>
+            <Card color={offer.color}>
+              <Text style={[styles.tipTitle, { color: offer.color }]}>{offer.title}</Text>
+              <Text style={styles.popupText}>{offer.text}</Text>
             </Card>
-            <Button label="TAKE IT" color={COLORS.mine} onPress={() => onFirewallChoice(true)} />
-            <Button label="Play a normal heist" color="#FFFFFF" outline small onPress={() => onFirewallChoice(false)} />
+            <Button label="TAKE IT" color={offer.color} onPress={() => onSpecialAnswer(true)} />
+            <Button label="Play a normal heist" color="#FFFFFF" outline small onPress={() => onSpecialAnswer(false)} />
           </View>
         )}
         {gameState === 'TUTORIAL' && (

@@ -1,14 +1,14 @@
 import React from 'react';
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import { renderRouter } from 'expo-router/testing-library';
-import { Share } from 'react-native';
+import { Share, Text } from 'react-native';
 import { Stack, router } from 'expo-router';
 
 // Runs the real screens. Only native modules and the random target choice are replaced.
 let mockStore: Record<string, string> = {};
 let mockAngle = 0;
 let mockTricks = false;
-let mockFirewall = false;
+let mockSpecial: string | null = null;
 let mockChange: string | null = null;
 const mockHaptics = jest.fn();
 
@@ -70,7 +70,7 @@ jest.mock('react-native-google-mobile-ads', () => {
 jest.mock('../targetPicker', () => ({
   pickTargetAngle: () => mockAngle, pickIsDiamond: () => false,
   pickBossTrick: (chance: number) => mockTricks && chance > 0, pickJumpLead: () => 180,
-  pickFirewall: () => mockFirewall, pickFirewallChange: () => mockChange }));
+  pickSpecial: () => mockSpecial, pickFirewallChange: () => mockChange }));
 
 import GameScreen from '../app/index';
 import BossesScreen from '../app/bosses';
@@ -89,7 +89,7 @@ const settle = async (ms = 40) => {
 const start = async (saved: Record<string, string> = {}) => {
   mockAngle = 0;
   mockTricks = false;
-  mockFirewall = false;
+  mockSpecial = null;
   mockChange = null;
   mockStore = {
     has_seen_tutorial: 'true', has_seen_core_tutorial: 'true', has_seen_risk_tutorial: 'true',
@@ -98,7 +98,7 @@ const start = async (saved: Record<string, string> = {}) => {
     vault_bank: '1000', stat_total_heists: '5', ...saved,
   };
   await renderRouter(
-    { _layout: () => <Stack />, index: GameScreen, bosses: BossesScreen, settings: SettingsScreen },
+    { _layout: () => <Stack />, index: GameScreen, bosses: BossesScreen, settings: SettingsScreen, rush: () => <Text>rush screen</Text> },
     { initialUrl: '/' }
   );
   await settle(100);
@@ -294,7 +294,7 @@ describe('speed of the pointer', () => {
   it('is higher from the first turn of a Firewall heist', async () => {
     const spy = jest.spyOn(require('react-native-reanimated'), 'withTiming');
     await start({ stat_games_firewall: '9' });
-    mockFirewall = true;
+    mockSpecial = 'firewall';
     await press('START HEIST');
     await press('TAKE IT');
     expect(lastTurnMs(spy)).toBe(1600);
@@ -304,7 +304,7 @@ describe('speed of the pointer', () => {
 describe('firewall', () => {
   it('asks first, pays what it says and shows each change one hit ahead', async () => {
     await start({ stat_games_firewall: '9' });
-    mockFirewall = true;
+    mockSpecial = 'firewall';
     await press('START HEIST');
     expect(screen.getByText('Firewall heist')).toBeTruthy();
     expect(mockStore.stat_games_firewall).toBe('0');
@@ -318,9 +318,18 @@ describe('firewall', () => {
     expect(screen.queryByText('Faster next')).toBeNull();
   });
 
+  it('sometimes offers Gold Rush instead, on its own screen', async () => {
+    await start({ stat_games_firewall: '9' });
+    mockSpecial = 'rush';
+    await press('START HEIST');
+    expect(screen.getByText('Gold Rush')).toBeTruthy();
+    await press('TAKE IT');
+    expect(screen.getByText('rush screen')).toBeTruthy();
+  });
+
   it('can be refused', async () => {
     await start({ stat_games_firewall: '9' });
-    mockFirewall = true;
+    mockSpecial = 'firewall';
     await press('START HEIST');
     await press('Play a normal heist');
     await tap();
@@ -329,7 +338,7 @@ describe('firewall', () => {
 
   it('is not offered in the first heists', async () => {
     await start({ stat_games_firewall: '3' });
-    mockFirewall = true;
+    mockSpecial = 'firewall';
     await press('START HEIST');
     expect(screen.queryByText('Firewall heist')).toBeNull();
   });

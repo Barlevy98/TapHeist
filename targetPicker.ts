@@ -7,8 +7,11 @@ export function pickIsDiamond(chance: number): boolean {
   return Math.random() < chance;
 }
 
-export function pickFirewall(chance: number): boolean {
-  return Math.random() < chance;
+// Now and then the player is offered a special heist instead of a normal one.
+export type SpecialHeist = 'firewall' | 'rush';
+export function pickSpecial(chance: number): SpecialHeist | null {
+  if (Math.random() >= chance) return null;
+  return Math.random() < 0.5 ? 'firewall' : 'rush';
 }
 
 // What the Firewall changes on the hit after the next one. The player sees it one hit ahead.
