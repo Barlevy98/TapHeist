@@ -18,6 +18,7 @@ export default function GameUI({
   activeWorld,
   mainNextUnlock,
   missionBadge,
+  isDailyDone = false,
   score,
   multiplier,
   consolationPrize,
@@ -70,7 +71,7 @@ export default function GameUI({
 
       <View style={styles.uiContainer} pointerEvents="box-none">
         {gameState === 'START' && (
-          <HomePanel nextUnlock={mainNextUnlock} missionBadge={missionBadge} onStart={startGame} />
+          <HomePanel nextUnlock={mainNextUnlock} missionBadge={missionBadge} isDailyDone={isDailyDone} onStart={startGame} />
         )}
 
         {gameState === 'FIREWALL_TUTORIAL' && (

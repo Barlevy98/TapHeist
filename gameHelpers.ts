@@ -41,12 +41,16 @@ export const STORAGE_KEYS = {
   gamesSinceFirewall: 'stat_games_firewall',
 
   // --- V2.0 SKILLS & BOSSES ---
+  dailyRun: 'daily_vault_run',
+  dailyHistory: 'daily_vault_history',
   playerSkills: 'vault_player_skills',
   unlockedBosses: 'vault_unlocked_bosses',
   defeatedBosses: 'vault_defeated_bosses',
   bossPrizeDays: 'vault_boss_prize_days',
   pendingBossBattle: 'pending_boss_battle',
 } as const;
+
+export const APP_STORE_URL = 'https://apps.apple.com/app/id6771778269';
 
 export function formatNumber(num: number): string {
   return num.toLocaleString();
