@@ -58,6 +58,7 @@ import {
 } from '../gameHelpers';
 import { playHit, playSound, resumeMusic, setMusicLevel } from '../sound';
 import { getDailyNumber, loadDaily } from '../dailyVault';
+import { getWorldEasing, repeatHistory } from '../worldRules';
 import { captureRef } from 'react-native-view-shot';
 import { WorldScene } from '../components/WorldScene';
 import type { Hit } from '../components/HitBurst';
@@ -292,6 +293,8 @@ export default function GameScreen() {
   const targetOpacity = useSharedValue(1); 
   const dynamicTargetOffset = useSharedValue(0);
   const rotation = useSharedValue(0);
+  const targetCenterRef = useRef(0);
+  const historyRef = useRef({ angles: [] as number[], next: 0 });
   const hitFlash = useSharedValue(0);
   const shakeX = useSharedValue(0);
   const successPulse = useSharedValue(1);
@@ -602,7 +605,10 @@ export default function GameScreen() {
   const randomizeTarget = (zoneSizeOverride?: number, comboOverride?: number) => {
     const effectiveZoneSize = zoneSizeOverride ?? activeZoneSize;
     const effectiveCombo = comboOverride ?? combo;
-    const newAngle = pickTargetAngle(effectiveZoneSize);
+    const newAngle = activeWorld.id === 'poh_vault'
+      ? repeatHistory(historyRef.current.angles, historyRef.current.next++, () => pickTargetAngle(effectiveZoneSize))
+      : pickTargetAngle(effectiveZoneSize);
+    targetCenterRef.current = newAngle + effectiveZoneSize / 2;
     setTargetAngle(newAngle);
     setDecoyAngle(computeSafeDecoyAngle(newAngle, effectiveZoneSize, effectiveCombo));
     
@@ -661,7 +667,7 @@ export default function GameScreen() {
   };
 
   const spinForBoss = (boss: Boss, hitsLeft: number, dir: number, pauseMs = 0) => {
-    startRotation(getBossPace(boss, hitsLeft, ZONE_SIZE).duration * (isFrozenRef.current ? 2.5 : 1), dir, pauseMs);
+    startRotation(getBossPace(boss, hitsLeft, ZONE_SIZE).duration * (isFrozenRef.current ? 2.5 : 1), dir, pauseMs, true);
   };
 
   const toggleInventory = () => {
@@ -742,6 +748,7 @@ export default function GameScreen() {
 
     setIsFirewallActive(isFirewall);
     setFirewallChange(null);
+    historyRef.current = { angles: [], next: 0 };
 
     closeInventory();
     
@@ -815,13 +822,16 @@ export default function GameScreen() {
   }, [isStartPending]);
 
   // The pointer turns even when the phone asks for less motion, because without it there is no game.
-  const startRotation = (duration: number, dir: number, pauseMs = 0) => {
+  const startRotation = (duration: number, dir: number, pauseMs = 0, isBossFight = gameState === 'BOSS_BATTLE') => {
     cancelAnimation(rotation);
     const currentAngle = rotation.value % 360;
     rotation.value = currentAngle;
     requestAnimationFrame(() => {
+      const targetAt = normalizeAngle((targetCenterRef.current - currentAngle) * dir) / 360;
+      // A boss is the same in every world.
+      const easing = isBossFight ? Easing.linear : getWorldEasing(activeWorld.id, targetAt);
       const turn = withRepeat(
-        withTiming(currentAngle + 360 * dir, { duration, easing: Easing.linear }),
+        withTiming(currentAngle + 360 * dir, { duration, easing }),
         -1, false, undefined, ReduceMotion.Never
       );
       rotation.value = pauseMs > 0 ? withDelay(pauseMs, turn, ReduceMotion.Never) : turn;
@@ -1359,6 +1369,8 @@ export default function GameScreen() {
     : gameState === 'PLAYING' ? (isBusy ? 2 : combo >= 10 ? 1 : 0) : 0;
   useEffect(() => { setMusicLevel(musicLevel); }, [musicLevel]);
 
+  // The moon of Blood Moon fills up with every risk taken.
+  const bloodLevel = activeWorld.id === 'blood' && gameState !== 'START' ? Math.min(1, 0.12 + 0.11 * Math.log2(multiplier / startMultBonus)) : 1;
   const sceneColor = gameState === 'CASHED_OUT' ? COLORS.gold : modeColor;
 
   const nextChange = isFirewallActive
@@ -1371,7 +1383,7 @@ export default function GameScreen() {
     <SafeAreaView style={[styles.safeArea, { backgroundColor: displayWorld.bg }]}>
       <Animated.View ref={screenRef} collapsable={false} style={[styles.mainWrap, { backgroundColor: displayWorld.bg }, shakeStyle]}>
         
-        <WorldScene worldId={activeWorld.id} modeColor={sceneColor} />
+        <WorldScene worldId={activeWorld.id} modeColor={sceneColor} bloodLevel={bloodLevel} />
 
         <GameHeader 
           activeWorld={displayWorld}
