@@ -542,11 +542,13 @@ export default function GameScreen() {
     });
   };
 
+  // Storage is slow, so in one heist each record is read once and written only when it is beaten.
+  const records = useRef<Record<string, number>>({});
   const updateStatsRecord = async (key: string, currentValue: number) => {
-    const saved = await SecureStore.getItemAsync(key);
-    if (!saved || currentValue > Number(saved)) {
-      await SecureStore.setItemAsync(key, currentValue.toString());
-    }
+    records.current[key] ??= Number((await SecureStore.getItemAsync(key)) ?? 0);
+    if (currentValue <= records.current[key]) return;
+    records.current[key] = currentValue;
+    await SecureStore.setItemAsync(key, currentValue.toString());
   };
 
   const playScoreAnimation = (amount: number, isDiamond = false) => {
@@ -735,6 +737,7 @@ export default function GameScreen() {
     setDirection(1);
     setConsolationPrize(0);
     setSecuredCash(0);
+    records.current = {};
     setRunMaxCombo(0);
     setRunDiamondsEarned(0);
     setHasRevivedThisRun(false); 
@@ -789,6 +792,7 @@ export default function GameScreen() {
     setDirection(1);
     setConsolationPrize(0);
     setSecuredCash(0);
+    records.current = {};
     setRunMaxCombo(0);
     setRunDiamondsEarned(0);
     setHasRevivedThisRun(false); 
