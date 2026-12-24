@@ -39,7 +39,7 @@ export default function GameUI({
   setDailyModal,
   handleClaimDaily,
   hackerRank,
-  isFirewallActive,
+  onFirewallChoice,
   bank,
   rankUpModal,
   setRankUpModal,
@@ -74,8 +74,15 @@ export default function GameUI({
           <HomePanel nextUnlock={mainNextUnlock} missionBadge={missionBadge} isDailyDone={isDailyDone} onStart={startGame} />
         )}
 
-        {gameState === 'FIREWALL_TUTORIAL' && (
-          <Tip title="Firewall" color={COLORS.danger} text="The vault fights back: the target shrinks and the pointer speeds up. Every hit pays 3 diamonds." action="Tap to start" />
+        {gameState === 'FIREWALL_OFFER' && (
+          <View style={styles.panel}>
+            <Card color={COLORS.mine}>
+              <Text style={[styles.tipTitle, { color: COLORS.mine }]}>Firewall heist</Text>
+              <Text style={styles.popupText}>Smaller targets, a faster pointer and sudden changes. Cash hits pay 4 times more, and diamond targets pay 2 more diamonds.</Text>
+            </Card>
+            <Button label="TAKE IT" color={COLORS.mine} onPress={() => onFirewallChoice(true)} />
+            <Button label="Play a normal heist" color="#FFFFFF" outline small onPress={() => onFirewallChoice(false)} />
+          </View>
         )}
         {gameState === 'TUTORIAL' && (
           <Tip title="Diamond target" color={COLORS.diamond} text="Blue targets pay diamonds. You keep them even if you miss later." action="Tap to continue" />
@@ -99,7 +106,7 @@ export default function GameUI({
           <View style={styles.panel}>
             <Text style={[styles.gameOverText, { color: activeWorld.textPrimary }]}>Caught!</Text>
             <Button label="WATCH AD TO CONTINUE" color={COLORS.gold} onPress={onRevive} />
-            <Button label={`Give up, keep $${formatNumber(Math.floor(score * 0.25))}`} color={activeWorld.textPrimary} outline small onPress={processGameOver} />
+            <Button label={isDiamondWorld ? `Give up, keep ${formatNumber(runDiamondsEarned)} diamonds` : `Give up, keep $${formatNumber(Math.floor(score * 0.25))}`} color={activeWorld.textPrimary} outline small onPress={processGameOver} />
           </View>
         )}
 

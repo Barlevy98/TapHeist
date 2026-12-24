@@ -16,7 +16,7 @@ import { Card, IconBox, Popup, Screen, Tabs, TEXT } from '../components/Screen';
 import { VaultPreview } from '../components/VaultPreview';
 import { WorldScene, WorldThumb } from '../components/WorldScene';
 import { BOSSES, getRarity, SKINS, WORLDS, POWER_UPS, Rarity, Skin, World, PowerUp } from '../gamedata';
-import { getPowerUpInventory, addPowerUp, titleCase } from '../gameHelpers';
+import { getPowerUpInventory, addPowerUp, titleCase, hapticImpact, hapticNotification } from '../gameHelpers';
 import { COLORS, FONT, RARITY_COLORS } from '../theme';
 
 const RARITIES: Rarity[] = ['common', 'rare', 'epic', 'legendary'];
@@ -69,7 +69,7 @@ export default function ShopScreen() {
         if (pendingRewardId) {
           const newVal = await addPowerUp(pendingRewardId, 1);
           setInventory(prev => ({ ...prev, [pendingRewardId]: newVal }));
-          Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+          hapticNotification(Haptics.NotificationFeedbackType.Success);
           
           checkPowerUpTutorial();
 
@@ -155,13 +155,13 @@ export default function ShopScreen() {
 
   const equipSkin = async (id: string) => {
     setEquippedSkin(id);
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    hapticImpact(Haptics.ImpactFeedbackStyle.Light);
     await SecureStore.setItemAsync('vault_equipped_skin', id);
   };
 
   const equipWorld = async (id: string) => {
     setEquippedWorld(id);
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    hapticImpact(Haptics.ImpactFeedbackStyle.Light);
     await SecureStore.setItemAsync('vault_equipped_world', id);
   };
 
@@ -170,7 +170,7 @@ export default function ShopScreen() {
     const unlocked = [...unlockedSkins, skin.id];
     setUnlockedSkins(unlocked);
     await SecureStore.setItemAsync('vault_unlocked_skins', JSON.stringify(unlocked));
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    hapticNotification(Haptics.NotificationFeedbackType.Success);
     await equipSkin(skin.id);
   };
 
@@ -179,7 +179,7 @@ export default function ShopScreen() {
     const unlocked = [...unlockedWorlds, world.id];
     setUnlockedWorlds(unlocked);
     await SecureStore.setItemAsync('vault_unlocked_worlds', JSON.stringify(unlocked));
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    hapticNotification(Haptics.NotificationFeedbackType.Success);
     await equipWorld(world.id);
   };
 
@@ -188,13 +188,13 @@ export default function ShopScreen() {
     const newVal = await addPowerUp(power.id, qty);
     setInventory(prev => ({ ...prev, [power.id]: newVal }));
     setQty(power, 1);
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    hapticNotification(Haptics.NotificationFeedbackType.Success);
     checkPowerUpTutorial();
   };
 
   const handleWatchAdForPowerUp = (powerUpId: string) => {
     if (adLoaded) {
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      hapticImpact(Haptics.ImpactFeedbackStyle.Light);
       setPendingRewardId(powerUpId);
       showAd(rewardedAd).catch((e) => console.log('No ad', e));
     }

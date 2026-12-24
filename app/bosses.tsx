@@ -13,7 +13,7 @@ import { Card, Screen, TEXT } from '../components/Screen';
 import { BOSS_LIVES, BOSS_PHASES } from '../bossFight';
 import { playSound } from '../sound';
 import { COLORS, FONT, mixColors } from '../theme';
-import { STORAGE_KEYS, getBossPrizeDays, getBossReward, titleCase, todayKey } from '../gameHelpers';
+import { STORAGE_KEYS, getBossPrizeDays, getBossReward, titleCase, todayKey, hapticImpact, hapticNotification } from '../gameHelpers';
 
 export default function BossesScreen() {
   const router = useRouter();
@@ -57,11 +57,11 @@ export default function BossesScreen() {
     const newUnlocked = [...unlockedBosses, boss.id];
     setUnlockedBosses(newUnlocked);
     await SecureStore.setItemAsync(STORAGE_KEYS.unlockedBosses, JSON.stringify(newUnlocked));
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    hapticNotification(Haptics.NotificationFeedbackType.Success);
   };
 
   const handleStartBoss = async (boss: Boss) => {
-    await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
+    await hapticImpact(Haptics.ImpactFeedbackStyle.Heavy);
     await SecureStore.setItemAsync(STORAGE_KEYS.pendingBossBattle, boss.id);
     router.dismissTo('/');
   };
