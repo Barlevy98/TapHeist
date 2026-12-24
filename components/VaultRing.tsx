@@ -3,6 +3,12 @@ import { StyleSheet, View, Text } from 'react-native';
 import Animated, { useSharedValue, useAnimatedStyle, withTiming, withSequence, Easing } from 'react-native-reanimated';
 import Svg, { Circle, Polygon, Path, Defs, LinearGradient, Stop, Rect, G } from 'react-native-svg';
 import { GradientPointer } from './GradientPointer';
+import { arcPath, polar, VaultBase, VaultHub, VaultWheel } from './VaultBody';
+import { COLORS, FONT, getVaultTheme, luminance } from '../theme';
+
+const HUB_SIZE = 96;
+const TRAIL_STEPS = 10;
+const TRAIL_STEP_DEGREES = 4;
 
 export default function VaultRing({
   CIRCLE_SIZE,
@@ -12,54 +18,49 @@ export default function VaultRing({
   targetOpacityStyle,
   targetOffsetStyle,
   isDiamondTarget,
-  strokeDasharray,
-  strokeDashoffset,
+  targetAngle = 0,
+  zoneSize = 45,
   gameState,
   hitFlashStyle,
   pointerAnimatedStyle,
+  direction = 1,
   activeSkin,
   currentRewardTier,
   activeBoss,
   combo,
+  riskInterval = 10,
+  modeColor,
   isOverdrive,
   isDecoyActive = false,
   decoyAngle = 180,
   decoyZoneSize = 18
 }: any) {
-  
-  const displayColor = currentRewardTier?.color || '#00FFFF';
+
+  const theme = React.useMemo(() => getVaultTheme(activeWorld.id, modeColor), [activeWorld.id, modeColor]);
+  const isRunning = gameState === 'PLAYING' || gameState === 'BOSS_BATTLE';
+
   const isBlack = currentRewardTier?.isBlack;
-  
-  // תיקון צבעי המטרה - גם לבוסים וגם למיני-גיים
-  let blockColor = '#00FF66';
-  if (gameState === 'BOSS_BATTLE' && activeBoss) {
-    const ringCol = (activeBoss.themeColor || '').toUpperCase();
-    if (ringCol === '#FFD700' || ringCol === 'GOLD') blockColor = '#FF3B30'; 
-    else if (ringCol === '#FF3B30' || ringCol === 'RED') blockColor = '#FFFFFF'; 
-    else if (ringCol === '#00FFFF' || ringCol === 'CYAN') blockColor = '#000000'; 
-    else if (ringCol === '#000000' || ringCol === 'BLACK') blockColor = '#FFFFFF'; 
-    else blockColor = '#FFFFFF'; 
-  } else if (isOverdrive) {
-    // במיני-גיים הטבעת מזהב, אז נשתמש באדום כדי שייצור ניגודיות
-    blockColor = '#FF3B30'; 
-  } else if (isDiamondTarget) {
-    blockColor = displayColor;
-  }
+  const diamondColor = isBlack ? '#F1ECFF' : currentRewardTier?.color || COLORS.diamond;
+
+  let targetColor = COLORS.target;
+  if (gameState === 'BOSS_BATTLE' && activeBoss) targetColor = '#FFFFFF';
+  else if (isDiamondTarget) targetColor = diamondColor;
 
   const comboScale = useSharedValue(1);
+  const wheelTurn = useSharedValue(0);
 
   useEffect(() => {
+    wheelTurn.value = withTiming(combo * 15, { duration: 220, easing: Easing.out(Easing.back(2)) });
     if (combo > 0) {
       comboScale.value = withSequence(
-        withTiming(1.3, { duration: 80, easing: Easing.out(Easing.ease) }),
+        withTiming(1.25, { duration: 80, easing: Easing.out(Easing.ease) }),
         withTiming(1, { duration: 250, easing: Easing.bounce })
       );
     }
   }, [combo]);
 
-  const comboAnimatedStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: comboScale.value }]
-  }));
+  const comboAnimatedStyle = useAnimatedStyle(() => ({ transform: [{ scale: comboScale.value }] }));
+  const wheelStyle = useAnimatedStyle(() => ({ transform: [{ rotate: `${wheelTurn.value}deg` }] }));
 
   const isDynamicPlaying = gameState === 'PLAYING' && combo >= 60;
   const ringTargetAnimatedStyle =
@@ -67,74 +68,83 @@ export default function VaultRing({
       ? {}
       : [targetOpacityStyle, isDynamicPlaying && targetOffsetStyle ? targetOffsetStyle : null];
 
-  const circumference = 2 * Math.PI * radius;
-  const decoyDasharray = `${(decoyZoneSize / 360) * circumference} ${circumference}`;
-  const decoyDashoffset = -(decoyAngle / 360) * circumference;
+  // The canvas is larger than the ring, so the rim, bolts and glow are not cut off.
+  const canvas = CIRCLE_SIZE * 1.62;
+  const c = canvas / 2;
+  const layer = { position: 'absolute' as const, width: canvas, height: canvas, left: (CIRCLE_SIZE - canvas) / 2, top: (CIRCLE_SIZE - canvas) / 2 };
+  const targetEnd = targetAngle + zoneSize;
+  const [markerX, markerY] = polar(c, radius, targetAngle + zoneSize / 2);
+
+  // Bolts close as the next risk choice gets near.
+  const boltsLocked = combo > 0 ? Math.ceil(((((combo - 1) % riskInterval) + 1) / riskInterval) * 8) : 0;
+
+  const wheelSize = (radius - STROKE_WIDTH / 2) * 1.52;
+  const outline = luminance(activeSkin.color) < 0.05 ? '#E9EDF2' : 'none';
 
   return (
     <View style={[styles.vaultContainer, { width: CIRCLE_SIZE, height: CIRCLE_SIZE }]}>
-      
-      {/* תצוגת הקומבו והמיני-גיים מופרדים כדי למנוע דחיפה למטה */}
-      {(gameState === 'PLAYING' || gameState === 'BOSS_BATTLE') && combo > 0 && (
-        <>
-          {isOverdrive && (
-            <View style={styles.overdriveContainer}>
-              <Text style={styles.overdriveText}>⚡ MINI GAME ⚡{"\n"}More money for every HIT!</Text>
-            </View>
-          )}
-          <Animated.View style={[styles.comboContainer, comboAnimatedStyle]}>
-            <Text style={[styles.comboNumber, { color: activeSkin.color }]}>{combo}</Text>
-            <Text style={[styles.comboLabel, { color: activeSkin.color }]}>COMBO</Text>
-          </Animated.View>
-        </>
+      <View style={layer} pointerEvents="none">
+        <VaultBase canvas={canvas} circleSize={CIRCLE_SIZE} trackRadius={radius} trackWidth={STROKE_WIDTH} theme={theme} boltsLocked={boltsLocked} />
+      </View>
+
+      {isDecoyActive && (
+        <Svg width={canvas} height={canvas} style={layer} pointerEvents="none">
+          <Path d={arcPath(c, radius, decoyAngle, decoyAngle + decoyZoneSize)} stroke={COLORS.mine} strokeWidth={STROKE_WIDTH - 3} fill="none" />
+          {[0.2, 0.5, 0.8].map((at) => (
+            <Path key={at} d={arcPath(c, radius, decoyAngle + decoyZoneSize * at - 1.2, decoyAngle + decoyZoneSize * at + 1.2)} stroke="#1A0800" strokeWidth={STROKE_WIDTH - 3} fill="none" />
+          ))}
+        </Svg>
       )}
 
-      <Svg width={CIRCLE_SIZE} height={CIRCLE_SIZE} style={styles.svg} pointerEvents="none">
-        <Circle cx={CIRCLE_SIZE / 2} cy={CIRCLE_SIZE / 2} r={radius} stroke={activeWorld.vaultRing} strokeWidth={STROKE_WIDTH} fill="none" />
-        {isDecoyActive && (
-          <Circle
-            cx={CIRCLE_SIZE / 2}
-            cy={CIRCLE_SIZE / 2}
-            r={radius}
-            stroke="#FF5500"
-            strokeWidth={STROKE_WIDTH}
-            fill="none"
-            strokeDasharray={decoyDasharray}
-            strokeDashoffset={decoyDashoffset}
-            origin={`${CIRCLE_SIZE / 2}, ${CIRCLE_SIZE / 2}`}
-            rotation="-90"
-          />
-        )}
-      </Svg>
+      <Animated.View style={[layer, ringTargetAnimatedStyle]} pointerEvents="none">
+        <Svg width={canvas} height={canvas}>
+          <Path d={arcPath(c, radius, targetAngle, targetEnd)} stroke={targetColor} strokeOpacity={0.16} strokeWidth={STROKE_WIDTH + 24} fill="none" />
+          <Path d={arcPath(c, radius, targetAngle, targetEnd)} stroke={targetColor} strokeOpacity={0.28} strokeWidth={STROKE_WIDTH + 10} fill="none" />
+          <Path d={arcPath(c, radius, targetAngle, targetEnd)} stroke={targetColor} strokeWidth={STROKE_WIDTH - 3} fill="none" />
+          <Path d={arcPath(c, radius + 6, targetAngle + 1, targetEnd - 1)} stroke="#FFFFFF" strokeOpacity={0.6} strokeWidth={2} fill="none" />
 
-      <Animated.View style={[styles.svg, ringTargetAnimatedStyle]} pointerEvents="none">
-        <Svg width={CIRCLE_SIZE} height={CIRCLE_SIZE}>
-          <Circle
-            cx={CIRCLE_SIZE / 2} cy={CIRCLE_SIZE / 2} r={radius} stroke={blockColor}
-            strokeWidth={STROKE_WIDTH} fill="none" strokeDasharray={strokeDasharray} strokeDashoffset={strokeDashoffset}
-            origin={`${CIRCLE_SIZE / 2}, ${CIRCLE_SIZE / 2}`} rotation="-90"
-          />
-
-          {isDiamondTarget && (gameState === 'PLAYING' || gameState === 'BOSS_BATTLE') && (
-            <G x={CIRCLE_SIZE / 2} y={CIRCLE_SIZE / 2 - radius}>
-              <Path d="M -8 -8 L 8 -8 L 13 -1 L 0 13 L -13 -1 Z" fill={displayColor} stroke={isBlack ? "#FFFFFF" : "none"} strokeWidth={isBlack ? 1.5 : 0} />
+          {isDiamondTarget && isRunning && (
+            <G x={markerX} y={markerY} rotation={targetAngle + zoneSize / 2}>
+              <Path d="M -7 -7 L 7 -7 L 11 -1 L 0 11 L -11 -1 Z" fill={isBlack ? '#0A0A0A' : '#06222B'} stroke="#FFFFFF" strokeWidth={1.5} />
             </G>
           )}
         </Svg>
       </Animated.View>
 
-      <Animated.View pointerEvents="none" style={[styles.hitFlashOverlay, hitFlashStyle, { width: CIRCLE_SIZE, height: CIRCLE_SIZE, borderRadius: CIRCLE_SIZE / 2 }]} />
+      <Animated.View pointerEvents="none" style={[styles.hitFlashRing, { width: CIRCLE_SIZE, height: CIRCLE_SIZE, borderRadius: CIRCLE_SIZE / 2, borderWidth: STROKE_WIDTH, borderColor: targetColor }, hitFlashStyle]} />
+
+      <Animated.View style={[styles.layer, wheelStyle]} pointerEvents="none">
+        <VaultWheel size={wheelSize} theme={theme} />
+      </Animated.View>
 
       <Animated.View style={[styles.pointerContainer, pointerAnimatedStyle, { width: CIRCLE_SIZE, height: CIRCLE_SIZE }]}>
+        {isRunning && (
+          <Svg width={CIRCLE_SIZE} height={CIRCLE_SIZE} style={styles.layer}>
+            {Array.from({ length: TRAIL_STEPS }, (_, i) => {
+              const near = -direction * i * TRAIL_STEP_DEGREES;
+              const far = near - direction * TRAIL_STEP_DEGREES;
+              return (
+                <Path
+                  key={i}
+                  d={arcPath(CIRCLE_SIZE / 2, radius, Math.min(near, far), Math.max(near, far))}
+                  stroke={outline === 'none' ? activeSkin.color : outline}
+                  strokeOpacity={0.36 * (1 - i / TRAIL_STEPS)}
+                  strokeWidth={STROKE_WIDTH - 9}
+                  fill="none"
+                />
+              );
+            })}
+          </Svg>
+        )}
         {activeSkin.shape === 'gradient' && (
           <GradientPointer size={CIRCLE_SIZE} primaryColor={activeSkin.primaryColor} secondaryColor={activeSkin.secondaryColor} rotation={0} />
         )}
         {activeSkin.shape === 'standard' && (
-          <View style={[styles.pointer, { backgroundColor: activeSkin.color, shadowColor: activeSkin.color, shadowRadius: activeSkin.glow, width: activeSkin.width, height: CIRCLE_SIZE / 2 }]} />
+          <View style={[styles.pointer, { backgroundColor: activeSkin.color, shadowColor: activeSkin.color, shadowRadius: activeSkin.glow, width: activeSkin.width, height: CIRCLE_SIZE / 2 }, outline !== 'none' && { borderWidth: 1.5, borderBottomWidth: 0, borderColor: outline }]} />
         )}
         {activeSkin.shape === 'spiked' && (
           <Svg width={activeSkin.width * 4} height={CIRCLE_SIZE / 2} style={{ shadowColor: activeSkin.color, shadowRadius: activeSkin.glow, shadowOpacity: 1 }}>
-            <Polygon points={`${activeSkin.width * 2},0 0,${CIRCLE_SIZE / 2} ${activeSkin.width * 4},${CIRCLE_SIZE / 2}`} fill={activeSkin.color} />
+            <Polygon points={`${activeSkin.width * 2},0 0,${CIRCLE_SIZE / 2} ${activeSkin.width * 4},${CIRCLE_SIZE / 2}`} fill={activeSkin.color} stroke={outline} strokeWidth={2} />
           </Svg>
         )}
         {activeSkin.shape === 'lightning' && (
@@ -171,20 +181,33 @@ export default function VaultRing({
           </Svg>
         )}
       </Animated.View>
+
+      <View style={[styles.layer, styles.hub]} pointerEvents="none">
+        <VaultHub size={HUB_SIZE} theme={theme} capped={!(isRunning && combo > 0)} />
+        {isRunning && combo > 0 && (
+          <Animated.View style={[styles.layer, comboAnimatedStyle]}>
+            <Text style={[styles.comboNumber, combo > 99 && { fontSize: 32 }]}>{combo}</Text>
+          </Animated.View>
+        )}
+      </View>
+
+      {isRunning && isOverdrive && (
+        <View style={styles.overdriveContainer} pointerEvents="none">
+          <Text style={styles.overdriveText}>Overdrive: every hit pays x6</Text>
+        </View>
+      )}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   vaultContainer: { alignItems: 'center', justifyContent: 'center' },
-  svg: { position: 'absolute' },
-  hitFlashOverlay: { position: 'absolute', backgroundColor: '#00FF66' },
+  layer: { position: 'absolute' },
+  hub: { alignItems: 'center', justifyContent: 'center' },
+  hitFlashRing: { position: 'absolute' },
   pointerContainer: { position: 'absolute', alignItems: 'center' },
   pointer: { borderTopLeftRadius: 5, borderTopRightRadius: 5, shadowOffset: { width: 0, height: 0 }, shadowOpacity: 1 },
-  
-  comboContainer: { position: 'absolute', top: -75, alignItems: 'center', width: '100%', zIndex: 5 },
-  overdriveContainer: { position: 'absolute', top: -130, alignItems: 'center', width: '100%', zIndex: 6 },
-  overdriveText: { color: '#FFCC00', fontSize: 13, fontWeight: '900', textAlign: 'center', marginBottom: 6, letterSpacing: 1, textShadowColor: '#000', textShadowOffset: { width: 1, height: 1 }, textShadowRadius: 4 },
-  comboNumber: { fontSize: 32, fontWeight: '900', letterSpacing: 1, textShadowOffset: { width: 0, height: 0 }, textShadowRadius: 10, textShadowColor: '#000' },
-  comboLabel: { fontSize: 10, fontWeight: 'bold', letterSpacing: 3, marginTop: -2, opacity: 0.8 },
+  overdriveContainer: { position: 'absolute', bottom: -78, alignItems: 'center', width: '100%' },
+  overdriveText: { color: COLORS.gold, fontFamily: FONT.bold, fontSize: 17 },
+  comboNumber: { color: '#FFFFFF', fontFamily: FONT.bold, fontSize: 42 },
 });

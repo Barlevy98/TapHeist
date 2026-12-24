@@ -10,14 +10,12 @@ describe('VaultRing - V2.0 Mechanics', () => {
     CIRCLE_SIZE: 300,
     STROKE_WIDTH: 25,
     radius: 125,
-    activeWorld: { vaultRing: '#000' },
-    activeSkin: { color: '#FFF', shape: 'standard', width: 5 },
+    activeWorld: { id: 'darknet', vaultRing: '#000' },
+    activeSkin: { color: '#FFFFFF', shape: 'standard', width: 5 },
     currentRewardTier: { color: '#00FFFF', isBlack: false },
     targetOpacityStyle: {},
     hitFlashStyle: {},
     pointerAnimatedStyle: {},
-    strokeDasharray: '100 100',
-    strokeDashoffset: 0,
   };
 
   it('renders combo counter only when combo > 0 and game is active', async () => {
@@ -25,11 +23,10 @@ describe('VaultRing - V2.0 Mechanics', () => {
       <VaultRing {...defaultProps} gameState="START" combo={0} isOverdrive={false} />
     );
 
-    expect(queryByText('COMBO')).toBeNull();
+    expect(queryByText('0')).toBeNull();
 
     await rerender(<VaultRing {...defaultProps} gameState="PLAYING" combo={15} isOverdrive={false} />);
     expect(getByText('15')).toBeTruthy();
-    expect(getByText('COMBO')).toBeTruthy();
   });
 
   it('applies Overdrive block color logic', async () => {
