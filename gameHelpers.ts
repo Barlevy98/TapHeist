@@ -44,6 +44,7 @@ export const STORAGE_KEYS = {
   playerSkills: 'vault_player_skills',
   unlockedBosses: 'vault_unlocked_bosses',
   defeatedBosses: 'vault_defeated_bosses',
+  bossPrizeDays: 'vault_boss_prize_days',
   pendingBossBattle: 'pending_boss_battle',
 } as const;
 
@@ -153,14 +154,18 @@ export async function hapticNotification(type: Haptics.NotificationFeedbackType)
   if (await hapticsOn()) await Haptics.notificationAsync(type);
 }
 
+// The player's own date, so a new day starts at their midnight.
+const dayKey = (d: Date) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
 export function todayKey(): string {
-  return new Date().toISOString().slice(0, 10);
+  return dayKey(new Date());
 }
 
 export function yesterdayKey(): string {
   const d = new Date();
   d.setDate(d.getDate() - 1);
-  return d.toISOString().slice(0, 10);
+  return dayKey(d);
 }
 
 export type DailyRewardInfo = {
@@ -169,6 +174,12 @@ export type DailyRewardInfo = {
   cashReward: number;
   diamondReward: number;
 };
+
+// Seven days that grow, then again from the start. The big prize is on day 7.
+export function getDailyReward(streak: number) {
+  const day = ((streak - 1) % 7) + 1;
+  return { cash: 300 * day, diamonds: day === 7 ? 30 : day === 5 ? 10 : day === 3 ? 5 : 0 };
+}
 
 export async function getDailyRewardInfo(): Promise<DailyRewardInfo> {
   const last = await SecureStore.getItemAsync(STORAGE_KEYS.lastDailyClaim);
@@ -186,8 +197,7 @@ export async function getDailyRewardInfo(): Promise<DailyRewardInfo> {
     streak = 1;
   }
 
-  const cashReward = 150 + streak * 75;
-  const diamondReward = streak % 3 === 0 ? 2 : 0;
+  const { cash: cashReward, diamonds: diamondReward } = getDailyReward(streak);
   return { canClaim: true, streak, cashReward, diamondReward };
 }
 
@@ -352,18 +362,18 @@ export function getHackerRank(heists: number, maxCombo: number): string {
 
 export function getRankReward(rank: string): { type: 'cash' | 'diamond', amount: number } | null {
   switch (rank) {
-    case 'PACKET SNIFFER': return { type: 'cash', amount: 5000 };
-    case 'MALWARE DEV': return { type: 'cash', amount: 15000 };
+    case 'PACKET SNIFFER': return { type: 'cash', amount: 1500 };
+    case 'MALWARE DEV': return { type: 'cash', amount: 4000 };
     case 'WHITE HAT': return { type: 'diamond', amount: 25 };
-    case 'SYSTEM ADMIN': return { type: 'cash', amount: 50000 };
+    case 'SYSTEM ADMIN': return { type: 'cash', amount: 12000 };
     case 'BLACK HAT': return { type: 'diamond', amount: 75 };
-    case 'CYBER DEMON': return { type: 'cash', amount: 250000 };
-    case 'NETRUNNER': return { type: 'diamond', amount: 200 };
-    case 'MASTER PHANTOM': return { type: 'diamond', amount: 500 };
-    case 'GHOST IN THE MACHINE': return { type: 'diamond', amount: 1000 };
-    case 'THE ARCHITECT': return { type: 'diamond', amount: 2500 };
-    case 'CYBER GOD': return { type: 'diamond', amount: 5000 };
-    case 'APEX SINGULARITY': return { type: 'diamond', amount: 10000 };
+    case 'CYBER DEMON': return { type: 'cash', amount: 40000 };
+    case 'NETRUNNER': return { type: 'diamond', amount: 150 };
+    case 'MASTER PHANTOM': return { type: 'diamond', amount: 300 };
+    case 'GHOST IN THE MACHINE': return { type: 'diamond', amount: 500 };
+    case 'THE ARCHITECT': return { type: 'diamond', amount: 1000 };
+    case 'CYBER GOD': return { type: 'diamond', amount: 2000 };
+    case 'APEX SINGULARITY': return { type: 'diamond', amount: 4000 };
     default: return null;
   }
 }
@@ -440,8 +450,8 @@ export function getRewardTier(nextCombo: number, worldId: string) {
     if (nextCombo >= 11) return { gain: 2, color: SILVER };
     return { gain: 1, color: '#00FFFF' };
   } else if (worldId === 'nebula') {
-    if (nextCombo >= 126) return { gain: 4, color: RED };
-    return { gain: 3, color: GOLD };
+    if (nextCombo >= 126) return { gain: 6, color: RED };
+    return { gain: 5, color: GOLD };
   } else {
     if (nextCombo >= 126) return { gain: 4, color: RED };
     if (nextCombo >= 101) return { gain: 3, color: GOLD };
@@ -478,7 +488,7 @@ export async function getSkillBonus(skillId: string): Promise<number> {
 }
 
 // --- BOSS REWARDS ---
-export const BOSS_REPLAY_FRACTION = 0.2;
+export const BOSS_REPLAY_FRACTION = 0.1;
 
 export function getBossReward(boss: Pick<Boss, 'rewardCash' | 'rewardDiamonds'>, isReplay: boolean) {
   const fraction = isReplay ? BOSS_REPLAY_FRACTION : 1;
@@ -486,6 +496,38 @@ export function getBossReward(boss: Pick<Boss, 'rewardCash' | 'rewardDiamonds'>,
     cash: Math.floor(boss.rewardCash * fraction),
     diamonds: Math.floor(boss.rewardDiamonds * fraction),
   };
+}
+
+// A beaten boss pays its rematch prize once a day, so repeating an easy fight can't replace heists.
+export async function getBossPrizeDays(): Promise<Record<string, string>> {
+  const saved = await SecureStore.getItemAsync(STORAGE_KEYS.bossPrizeDays);
+  return saved ? JSON.parse(saved) : {};
+}
+
+export async function saveBossPrizeDay(bossId: string) {
+  const days = await getBossPrizeDays();
+  await SecureStore.setItemAsync(STORAGE_KEYS.bossPrizeDays, JSON.stringify({ ...days, [bossId]: todayKey() }));
+}
+
+// --- WORLD PACE ---
+const DEFAULT_PACE = { start: 2000, step: 60, min: 800 };
+const WORLD_PACE: Record<string, typeof DEFAULT_PACE> = {
+  retro: { start: 2200, step: 54, min: 800 },
+  diamond_world: { start: 1200, step: 45, min: 550 },
+  poh_vault: { start: 1300, step: 30, min: 700 },
+  nebula: { start: 1500, step: 50, min: 700 },
+};
+
+// Milliseconds for one turn of the pointer.
+export function getWorldTurnMs(worldId: string, combo: number): number {
+  const { start, step, min } = WORLD_PACE[worldId] ?? DEFAULT_PACE;
+  return Math.max(min, start - combo * step);
+}
+
+// Blood Moon offers a risk twice as often, so each one taken makes the target 6% smaller, down to 55%.
+export function getBloodMoonZoneScale(multiplier: number, startMultiplier: number): number {
+  const risks = Math.max(0, Math.log2(multiplier / startMultiplier));
+  return Math.max(0.55, 1 - 0.06 * risks);
 }
 
 // --- MINES ---

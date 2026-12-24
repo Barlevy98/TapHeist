@@ -44,6 +44,11 @@ import {
   getRewardTier,
   getSkillBonus,
   getBossReward,
+  getBossPrizeDays,
+  saveBossPrizeDay,
+  getWorldTurnMs,
+  getBloodMoonZoneScale,
+  todayKey,
   applyMineHit
 } from '../gameHelpers';
 import { playHit, playSound, resumeMusic, setMusicLevel } from '../sound';
@@ -59,7 +64,7 @@ const CIRCLE_SIZE = Math.min(width * 0.7, height * 0.325);
 const VAULT_LIFT = Math.min(85, height * 0.1);
 const STROKE_WIDTH = 25;
 const ZONE_SIZE = 45;
-const BASE_REWARD = 4;
+const BASE_REWARD = 25;
 const FAIL_REWARD_FRACTION = 0.25;
 const DIAMOND_CHANCE = 0.20;
 const WIN_SHOW_MS = VAULT_OPEN_MS; // nothing covers a win before it has played out
@@ -111,6 +116,7 @@ export default function GameScreen() {
   const [activeSkin, setActiveSkin] = useState<any>(SKINS[0]);
   const [activeWorld, setActiveWorld] = useState<World>(WORLDS[0]);
 
+  const [usedPowers, setUsedPowers] = useState<string[]>([]); // one of each per heist or fight
   const [inventory, setInventory] = useState<Record<string, number>>({ smart_shield: 0, time_freeze: 0, precision_focus: 0 });
   const [isShieldActive, setIsShieldActive] = useState(false);
   const [focusTapsLeft, setFocusTapsLeft] = useState(0);
@@ -209,7 +215,8 @@ export default function GameScreen() {
     getBossPace(boss, hitsLeft, ZONE_SIZE * (1 + zoneBonus / 100)).zone * (focusTaps > 0 ? 2 : 1);
 
   const computeActiveZoneSize = (targetCombo: number, targetZoneScale: number) => {
-    const expanded = ZONE_SIZE * (1 + (zoneBonus / 100));
+    const worldScale = activeWorld.id === 'blood' ? getBloodMoonZoneScale(multiplier, startMultBonus) : 1;
+    const expanded = ZONE_SIZE * (1 + (zoneBonus / 100)) * worldScale;
 
     let size = expanded;
     if (isFirewallActive) size = Math.max(15, expanded * 0.5);
@@ -344,19 +351,7 @@ export default function GameScreen() {
       return getBossPace(activeBoss, bossHitsLeft, ZONE_SIZE).duration * (frozen ? 2.5 : 1);
     }
 
-    const isDiamondWorld = activeWorld.id === 'diamond_world';
-    const isPoHWorld = activeWorld.id === 'poh_vault';
-    let baseDuration = 2000;
-    let speedStep = 60;
-    let minDuration = 800;
-
-    if (activeWorld.id === 'retro') { baseDuration *= 1.2; speedStep *= 0.8; }
-    if (activeWorld.id === 'nebula') { baseDuration *= 0.7; }
-
-    if (isDiamondWorld) { baseDuration = 1000; speedStep = 45; minDuration = 400; } 
-    else if (isPoHWorld) { baseDuration = 800; speedStep = 30; minDuration = 250; }
-
-    let finalDuration = Math.max(minDuration, baseDuration - currentCombo * speedStep);
+    let finalDuration = getWorldTurnMs(activeWorld.id, currentCombo);
     
     if (isFirewallActive) finalDuration *= 0.65; 
     
@@ -676,6 +671,7 @@ export default function GameScreen() {
     setRunMaxCombo(0);
     setRunDiamondsEarned(0);
     setHasRevivedThisRun(false); 
+    setUsedPowers([]);
     setActiveBoss(null);
     setBossHitsLeft(0);
     setOverdriveHitsLeft(0);
@@ -734,6 +730,7 @@ export default function GameScreen() {
     setRunMaxCombo(0);
     setRunDiamondsEarned(0);
     setHasRevivedThisRun(false); 
+    setUsedPowers([]);
     setIsShieldActive(false);
     setFocusTapsLeft(0);
     setIsFrozen(false);
@@ -788,8 +785,9 @@ export default function GameScreen() {
   };
 
   const activateShield = async () => {
-    if (inventory.smart_shield > 0 && !isShieldActive && (gameState === 'PLAYING' || gameState === 'BOSS_BATTLE')) {
+    if (inventory.smart_shield > 0 && !usedPowers.includes('smart_shield') && (gameState === 'PLAYING' || gameState === 'BOSS_BATTLE')) {
       await hapticImpact(Haptics.ImpactFeedbackStyle.Medium);
+      setUsedPowers((used) => [...used, 'smart_shield']);
       setInventory(prev => ({ ...prev, smart_shield: prev.smart_shield - 1 }));
       await addPowerUp('smart_shield', -1);
       setIsShieldActive(true);
@@ -799,8 +797,9 @@ export default function GameScreen() {
   };
 
   const activateFreeze = async () => {
-    if (inventory.time_freeze > 0 && !isFrozenRef.current && (gameState === 'PLAYING' || gameState === 'BOSS_BATTLE')) {
+    if (inventory.time_freeze > 0 && !usedPowers.includes('time_freeze') && (gameState === 'PLAYING' || gameState === 'BOSS_BATTLE')) {
       await hapticImpact(Haptics.ImpactFeedbackStyle.Heavy);
+      setUsedPowers((used) => [...used, 'time_freeze']);
       setInventory(prev => ({ ...prev, time_freeze: prev.time_freeze - 1 }));
       await addPowerUp('time_freeze', -1);
       
@@ -820,8 +819,9 @@ export default function GameScreen() {
   };
 
   const activateFocus = async () => {
-    if (inventory.precision_focus > 0 && focusTapsLeft === 0 && (gameState === 'PLAYING' || gameState === 'BOSS_BATTLE')) {
+    if (inventory.precision_focus > 0 && !usedPowers.includes('precision_focus') && (gameState === 'PLAYING' || gameState === 'BOSS_BATTLE')) {
       await hapticImpact(Haptics.ImpactFeedbackStyle.Light);
+      setUsedPowers((used) => [...used, 'precision_focus']);
       setInventory(prev => ({ ...prev, precision_focus: prev.precision_focus - 1 }));
       await addPowerUp('precision_focus', -1);
       setFocusTapsLeft(5); 
@@ -964,14 +964,16 @@ export default function GameScreen() {
     const savedDefeated = await SecureStore.getItemAsync(STORAGE_KEYS.defeatedBosses);
     const defeated: string[] = savedDefeated ? JSON.parse(savedDefeated) : [];
     const isReplay = defeated.includes(boss.id);
-    const reward = getBossReward(boss, isReplay);
-    const totalCash = score + reward.cash * multiplier;
+    const isPrizePaid = isReplay && (await getBossPrizeDays())[boss.id] === todayKey();
+    const reward = isPrizePaid ? { cash: 0, diamonds: 0 } : getBossReward(boss, isReplay);
+    const totalCash = score + reward.cash;
 
     updateAndPersistBank(totalCash);
     updateAndPersistDiamonds(reward.diamonds);
     setScore(totalCash);
     setRunDiamondsEarned((d) => d + reward.diamonds);
 
+    if (!isPrizePaid) await saveBossPrizeDay(boss.id);
     if (!isReplay) {
       await SecureStore.setItemAsync(STORAGE_KEYS.defeatedBosses, JSON.stringify([...defeated, boss.id]));
     }
@@ -1023,7 +1025,7 @@ export default function GameScreen() {
         updateAndPersistDiamonds(3);
         setRunDiamondsEarned((d) => d + 3);
       }
-      setScore((s) => s + BASE_REWARD * multiplier * (isDiamondTarget ? 1 : 4));
+      setScore((s) => s + BASE_REWARD * multiplier);
 
       const phase = getBossPhase(boss.targetHits, remaining);
       if (isNewPhase) {
@@ -1390,12 +1392,10 @@ export default function GameScreen() {
           inventory={inventory}
           isInventoryOpen={isInventoryOpen}
           toggleInventory={toggleInventory}
+          usedPowers={usedPowers}
           activateShield={activateShield}
           activateFreeze={activateFreeze}
           activateFocus={activateFocus}
-          isShieldActive={isShieldActive}
-          isFrozen={isFrozen}
-          focusTapsLeft={focusTapsLeft}
           bagItem1Style={bagItem1Style}
           bagItem2Style={bagItem2Style}
           bagItem3Style={bagItem3Style}

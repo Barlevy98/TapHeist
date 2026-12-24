@@ -15,8 +15,8 @@ const GOLD: VaultTheme = { low: '#4A3A1C', high: '#FFF1C4', faceTop: '#3A2305', 
 export type LootTier = 'coins' | 'bars' | 'diamonds';
 
 export function getLootTier(cash: number, diamondsOnly = false): LootTier {
-  if (diamondsOnly || cash >= 10000) return 'diamonds';
-  return cash >= 1000 ? 'bars' : 'coins';
+  if (diamondsOnly || cash >= 5000) return 'diamonds';
+  return cash >= 500 ? 'bars' : 'coins';
 }
 
 // Counts up to the real amount. The last value is always exact.

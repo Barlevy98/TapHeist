@@ -85,7 +85,7 @@ it('sells a world and a power-up', async () => {
 
   await press(screen.getByText('Power-ups'));
   await press(screen.getAllByText('Max')[2]);
-  await press(screen.getByText('Buy 30'));
-  expect(mockStore.vault_diamonds).toBe('10');
-  expect(mockStore.inv_precision_focus).toBe('2');
+  await press(screen.getByText('Buy 40'));
+  expect(mockStore.vault_diamonds).toBe('0');
+  expect(mockStore.inv_precision_focus).toBe('4');
 });

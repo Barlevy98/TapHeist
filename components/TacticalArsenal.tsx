@@ -13,33 +13,33 @@ export default function TacticalArsenal({
   activateShield,
   activateFreeze,
   activateFocus,
-  isShieldActive,
-  isFrozen,
-  focusTapsLeft,
+  usedPowers,
   bagItem1Style,
   bagItem2Style,
   bagItem3Style
 }: any) {
   if (gameState !== 'PLAYING' && gameState !== 'BOSS_BATTLE') return null;
 
+  const isOff = (id: string) => inventory[id] === 0 || usedPowers.includes(id);
+
   return (
     <View style={styles.arsenalContainer} pointerEvents="box-none">
       <Animated.View style={[styles.tacticalBtnWrapper, bagItem3Style]} pointerEvents={isInventoryOpen ? "auto" : "none"}>
-        <TouchableOpacity style={[styles.tacticalBtn, inventory.precision_focus === 0 && { opacity: 0.3 }]} onPress={activateFocus} disabled={inventory.precision_focus === 0 || focusTapsLeft > 0}>
+        <TouchableOpacity accessibilityLabel="Precision Focus" style={[styles.tacticalBtn, isOff('precision_focus') && { opacity: 0.3 }]} onPress={activateFocus} disabled={isOff('precision_focus')}>
           <Icon thickness={2.5} name="precision_focus" color="#FFCC00" size={22} />
           <Text style={[styles.powerCount, { color: '#FFCC00' }]}>{inventory.precision_focus}</Text>
         </TouchableOpacity>
       </Animated.View>
 
       <Animated.View style={[styles.tacticalBtnWrapper, bagItem2Style]} pointerEvents={isInventoryOpen ? "auto" : "none"}>
-        <TouchableOpacity style={[styles.tacticalBtn, inventory.time_freeze === 0 && { opacity: 0.3 }]} onPress={activateFreeze} disabled={inventory.time_freeze === 0 || isFrozen}>
+        <TouchableOpacity accessibilityLabel="Time Freeze" style={[styles.tacticalBtn, isOff('time_freeze') && { opacity: 0.3 }]} onPress={activateFreeze} disabled={isOff('time_freeze')}>
           <Icon thickness={2.5} name="time_freeze" color="#00FFFF" size={22} />
           <Text style={[styles.powerCount, { color: '#00FFFF' }]}>{inventory.time_freeze}</Text>
         </TouchableOpacity>
       </Animated.View>
 
       <Animated.View style={[styles.tacticalBtnWrapper, bagItem1Style]} pointerEvents={isInventoryOpen ? "auto" : "none"}>
-        <TouchableOpacity style={[styles.tacticalBtn, inventory.smart_shield === 0 && { opacity: 0.3 }]} onPress={activateShield} disabled={inventory.smart_shield === 0 || isShieldActive}>
+        <TouchableOpacity accessibilityLabel="Smart Shield" style={[styles.tacticalBtn, isOff('smart_shield') && { opacity: 0.3 }]} onPress={activateShield} disabled={isOff('smart_shield')}>
           <Icon thickness={2.5} name="smart_shield" color="#00FF66" size={22} />
           <Text style={[styles.powerCount, { color: '#00FF66' }]}>{inventory.smart_shield}</Text>
         </TouchableOpacity>

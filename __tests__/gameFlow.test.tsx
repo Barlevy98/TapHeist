@@ -71,6 +71,7 @@ jest.mock('../targetPicker', () => ({
 import GameScreen from '../app/index';
 import BossesScreen from '../app/bosses';
 import SettingsScreen from '../app/settings';
+import { todayKey } from '../gameHelpers';
 
 const mockPlayed: string[] = jest.requireMock('../sound').played;
 
@@ -87,7 +88,7 @@ const start = async (saved: Record<string, string> = {}) => {
   mockStore = {
     has_seen_tutorial: 'true', has_seen_core_tutorial: 'true', has_seen_risk_tutorial: 'true',
     has_seen_mine_tutorial: 'true',
-    last_daily_claim_date: new Date().toISOString().slice(0, 10),
+    last_daily_claim_date: todayKey(),
     vault_bank: '1000', stat_total_heists: '5', ...saved,
   };
   await renderRouter(
@@ -126,7 +127,7 @@ describe('cash out', () => {
     const button = screen.getByText(/CASH OUT/);
     await act(async () => { fireEvent.press(button); fireEvent.press(button); });
     await settle();
-    expect(mockStore.vault_bank).toBe('1040');
+    expect(mockStore.vault_bank).toBe('1250');
     expect(mockStore.stat_total_heists).toBe('6');
   });
 
@@ -138,7 +139,7 @@ describe('cash out', () => {
     await act(async () => { fireEvent.press(cashOut); fireEvent.press(riskIt); });
     await settle();
     expect(screen.getByText('VAULT OPEN')).toBeTruthy();
-    expect(mockStore.vault_bank).toBe('1040');
+    expect(mockStore.vault_bank).toBe('1250');
   });
 });
 
@@ -153,8 +154,8 @@ describe('open vault', () => {
     await start();
     await cashOut();
     await settle(2000);
-    expect(screen.getByText('$40')).toBeTruthy();
-    expect(mockStore.vault_bank).toBe('1040');
+    expect(screen.getByText('$250')).toBeTruthy();
+    expect(mockStore.vault_bank).toBe('1250');
   });
 
   it('is skipped by the first tap, and the second tap starts the next heist', async () => {
@@ -162,7 +163,7 @@ describe('open vault', () => {
     await cashOut();
     await tap();
     expect(screen.getByText('VAULT OPEN')).toBeTruthy();
-    expect(screen.getByText('$40')).toBeTruthy();
+    expect(screen.getByText('$250')).toBeTruthy();
     await tap();
     expect(screen.queryByText('VAULT OPEN')).toBeNull();
     expect(screen.getByText('Arsenal')).toBeTruthy();
@@ -174,7 +175,7 @@ describe('open vault', () => {
     await cashOut();
     await press('Share this heist');
     await settle(200);
-    expect(share).toHaveBeenCalledWith(expect.objectContaining({ url: 'file:///heist.png', message: expect.stringContaining('$40') }));
+    expect(share).toHaveBeenCalledWith(expect.objectContaining({ url: 'file:///heist.png', message: expect.stringContaining('$250') }));
     expect(screen.getByText('NEXT HEIST')).toBeTruthy();
   });
 });
@@ -231,6 +232,27 @@ describe('home', () => {
   });
 });
 
+describe('power-ups', () => {
+  it('work once per heist, so shields cannot buy an endless run', async () => {
+    await start({ inv_smart_shield: '3' });
+    await tap();
+    await tap();
+    const useShield = async () => {
+      await press('Arsenal');
+      await act(async () => { fireEvent.press(screen.getByLabelText('Smart Shield')); });
+      await settle();
+    };
+    await useShield();
+    expect(mockStore.inv_smart_shield).toBe('2');
+    mockAngle = 180;
+    await tap(); // this hit moves the target away from the pointer
+    await tap(); // the shield takes the miss
+    expect(screen.queryByText('RETRY')).toBeNull();
+    await useShield();
+    expect(mockStore.inv_smart_shield).toBe('2');
+  });
+});
+
 describe('boss fights', () => {
   const boss = { pending_boss_battle: 'boss_mainframe', stat_maxCombo: '12', stat_total_heists: '10' };
   const win = async () => { for (let i = 0; i < 20; i++) await tap(); };
@@ -238,19 +260,28 @@ describe('boss fights', () => {
   it('applies the starting multiplier once, banks what it shows and rewards the new rank', async () => {
     await start({ ...boss, vault_player_skills: JSON.stringify({ base_multiplier: 3 }) });
     await win();
-    // 19 paid hits of 4 x 8 x 4, plus $250,000 x 8
-    expect(mockStore.vault_bank).toBe(String(1000 + 19 * 128 + 2000000));
-    expect(screen.getByText(`$${(19 * 128 + 2000000).toLocaleString()}`)).toBeTruthy();
+    // 19 paid hits of 25 x 8, plus the prize exactly as the boss screen shows it
+    expect(mockStore.vault_bank).toBe(String(1000 + 19 * 200 + 20000));
+    expect(screen.getByText(`$${(19 * 200 + 20000).toLocaleString()}`)).toBeTruthy();
     await settle(1800);
     expect(screen.getByText('New rank')).toBeTruthy();
-    expect(mockStore.vault_diamonds).toBe('75'); // 50 for the boss, 25 for WHITE HAT
+    expect(mockStore.vault_diamonds).toBe('65'); // 40 for the boss, 25 for WHITE HAT
   });
 
-  it('pays a fifth on a replay', async () => {
+  it('pays a tenth on a rematch, once a day', async () => {
     await start({ ...boss, stat_maxCombo: '20', vault_defeated_bosses: '["boss_mainframe"]' });
     await win();
-    expect(mockStore.vault_bank).toBe(String(1000 + 19 * 16 + 50000));
-    expect(mockStore.vault_diamonds).toBe('10');
+    expect(mockStore.vault_bank).toBe(String(1000 + 19 * 25 + 2000));
+    expect(mockStore.vault_diamonds).toBe('4');
+    expect(JSON.parse(mockStore.vault_boss_prize_days)).toEqual({ boss_mainframe: todayKey() });
+  });
+
+  it('pays only for the hits in a second rematch on the same day', async () => {
+    const paid = JSON.stringify({ boss_mainframe: todayKey() });
+    await start({ ...boss, stat_maxCombo: '20', vault_defeated_bosses: '["boss_mainframe"]', vault_boss_prize_days: paid });
+    await win();
+    expect(mockStore.vault_bank).toBe(String(1000 + 19 * 25));
+    expect(mockStore.vault_diamonds ?? '0').toBe('0');
   });
 
   it('keeps the win screen when the player taps once more', async () => {
