@@ -24,13 +24,32 @@ jest.mock('react-native-view-shot', () => ({ captureRef: async () => 'file:///he
 jest.mock('expo-store-review', () => ({ hasAction: async () => false, requestReview: () => {} }));
 jest.mock('react-native-reanimated', () => require('react-native-reanimated/mock'));
 jest.mock('react-native-google-mobile-ads', () => {
-  const createForAdRequest = () => ({
-    loaded: false, load: () => {}, show: () => {},
-    addAdEventListener: () => () => {}, addAdEventsListener: () => () => {},
+  const mockAds: any = { order: [] };
+  const make = (kind: string) => ({
+    createForAdRequest: () => {
+      const listeners: Record<string, () => void> = {};
+      const ad = {
+        loaded: false,
+        load: jest.fn(() => { mockAds.order.push('load'); }),
+        show: jest.fn(async () => {}),
+        addAdEventListener: (type: string, cb: () => void) => { listeners[type] = cb; return () => {}; },
+        addAdEventsListener: () => () => {},
+        emit: (type: string) => listeners[type]?.(),
+      };
+      mockAds[kind] ??= ad;
+      return ad;
+    },
   });
   return {
-    RewardedAd: { createForAdRequest }, InterstitialAd: { createForAdRequest },
-    RewardedAdEventType: {}, AdEventType: {}, TestIds: {},
+    __esModule: true,
+    mockAds,
+    default: () => ({
+      setRequestConfiguration: async (config: any) => { mockAds.config = config; mockAds.order.push('config'); },
+      initialize: async () => {},
+    }),
+    RewardedAd: make('rewarded'), InterstitialAd: make('interstitial'), MaxAdContentRating: { G: 'G' },
+    RewardedAdEventType: { LOADED: 'rewarded_loaded', EARNED_REWARD: 'earned' },
+    AdEventType: { LOADED: 'loaded', CLOSED: 'closed', ERROR: 'error' }, TestIds: {},
   };
 });
 // The pointer always reads 0 degrees here: a target at 0 is a hit, a target at 180 is a miss.
@@ -41,6 +60,8 @@ jest.mock('../targetPicker', () => ({
 import GameScreen from '../app/index';
 import BossesScreen from '../app/bosses';
 import SettingsScreen from '../app/settings';
+
+const { mockAds } = jest.requireMock('react-native-google-mobile-ads');
 
 // renderRouter turns on fake timers.
 const settle = async (ms = 40) => {
@@ -142,6 +163,34 @@ describe('open vault', () => {
     await settle(200);
     expect(share).toHaveBeenCalledWith(expect.objectContaining({ url: 'file:///heist.png', message: expect.stringContaining('$40') }));
     expect(screen.getByText('NEXT HEIST')).toBeTruthy();
+  });
+});
+
+describe('ads', () => {
+  it('asks for ads only after the child-safe settings are in place', async () => {
+    await start();
+    expect(mockAds.order[0]).toBe('config');
+    expect(mockAds.order).toContain('load');
+    expect(mockAds.config).toEqual({ maxAdContentRating: 'G', tagForChildDirectedTreatment: true });
+  });
+
+  it('shows a full-screen ad only on the way to the next heist, which then starts by itself', async () => {
+    await start({ stat_total_heists: '10' });
+    await act(async () => { mockAds.interstitial.emit('loaded'); });
+    for (let i = 0; i < 5; i++) {
+      mockAngle = 0;
+      await tap();
+      await missNext();
+      expect(mockAds.interstitial.show).not.toHaveBeenCalled();
+      if (i < 4) await press('Menu');
+    }
+    mockAngle = 0;
+    await press('RETRY');
+    expect(mockAds.interstitial.show).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText('ARSENAL')).toBeNull();
+    await act(async () => { mockAds.interstitial.emit('closed'); });
+    await settle();
+    expect(screen.getByText('ARSENAL')).toBeTruthy();
   });
 });
 

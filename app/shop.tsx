@@ -9,6 +9,7 @@ import Svg, { Circle, Defs, LinearGradient, Stop, Rect, Path, Polygon } from 're
 import { RewardedAd, RewardedAdEventType, AdEventType, TestIds } from 'react-native-google-mobile-ads';
 
 import { retryAdLoads } from '../adRetry';
+import { loadAd } from '../ads';
 import { BOSSES, SKINS, WORLDS, POWER_UPS, Skin, World, PowerUp } from '../gamedata';
 import { getNextUnlock, getPowerUpInventory, addPowerUp } from '../gameHelpers';
 
@@ -86,12 +87,10 @@ export default function ShopScreen() {
     const unsubscribeClosed = rewardedAd.addAdEventListener(AdEventType.CLOSED, () => {
       setAdLoaded(false);
       setPendingRewardId(null);
-      rewardedAd.load(); 
+      loadAd(rewardedAd);
     });
 
-    if (!rewardedAd.loaded) {
-      rewardedAd.load();
-    }
+    loadAd(rewardedAd);
 
     return () => {
       unsubscribeLoaded();

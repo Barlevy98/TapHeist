@@ -3,27 +3,12 @@ import { StatusBar } from 'expo-status-bar';
 import { useFonts } from 'expo-font';
 import { ChakraPetch_500Medium, ChakraPetch_600SemiBold, ChakraPetch_700Bold } from '@expo-google-fonts/chakra-petch';
 import { useEffect } from 'react';
-import mobileAds, { MaxAdContentRating } from 'react-native-google-mobile-ads';
+import { prepareAds } from '../ads';
 
 export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts({ ChakraPetch_500Medium, ChakraPetch_600SemiBold, ChakraPetch_700Bold });
 
-  useEffect(() => {
-    // הגדרת תצורה גלובלית המותאמת לילדים ולחוקי COPPA
-    mobileAds()
-      .setRequestConfiguration({
-        maxAdContentRating: MaxAdContentRating.G,
-        tagForChildDirectedTreatment: true,
-        tagForUnderAgeOfConsent: true,
-      })
-      .then(() => {
-        mobileAds()
-          .initialize()
-          .then(adapterStatuses => {
-            console.log('AdMob SDK Initialized for Children (COPPA Compliant)');
-          });
-      });
-  }, []);
+  useEffect(() => { prepareAds(); }, []);
 
   if (!fontsLoaded && !fontError) return null;
 
