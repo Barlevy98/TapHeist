@@ -11,7 +11,7 @@ describe('VaultRing - V2.0 Mechanics', () => {
     STROKE_WIDTH: 25,
     radius: 125,
     activeWorld: { id: 'darknet', vaultRing: '#000' },
-    activeSkin: { color: '#FFFFFF', shape: 'standard', width: 5 },
+    activeSkin: { id: 'white', color: '#FFFFFF', accent: '#AEB6C2', trail: 'smooth' },
     currentRewardTier: { color: '#00FFFF', isBlack: false },
     targetOpacityStyle: {},
     hitFlashStyle: {},

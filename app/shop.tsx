@@ -1,20 +1,26 @@
 import React, { useState, useCallback, useEffect } from 'react';
-import { StyleSheet, Text, View, TouchableOpacity, Dimensions, ScrollView, Platform } from 'react-native';
+import { StyleSheet, Text, View, TouchableOpacity, ScrollView, Platform } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as SecureStore from 'expo-secure-store';
 import { useRouter, useFocusEffect } from 'expo-router';
 import * as Haptics from 'expo-haptics';
-import Svg, { Circle, Defs, LinearGradient, Stop, Rect, Path, Polygon } from 'react-native-svg';
-
+import Svg, { Path } from 'react-native-svg';
 import { RewardedAd, RewardedAdEventType, AdEventType, TestIds } from 'react-native-google-mobile-ads';
 
 import { retryAdLoads } from '../adRetry';
 import { loadAd } from '../ads';
-import { WorldThumb } from '../components/WorldScene';
-import { BOSSES, SKINS, WORLDS, POWER_UPS, Skin, World, PowerUp } from '../gamedata';
-import { getNextUnlock, getPowerUpInventory, addPowerUp } from '../gameHelpers';
+import { Button } from '../components/Button';
+import { PointerThumb } from '../components/Pointer';
+import { PowerUpIcon } from '../components/PowerUpIcon';
+import { DiamondIcon, Price } from '../components/Price';
+import { VaultPreview } from '../components/VaultPreview';
+import { WorldScene, WorldThumb } from '../components/WorldScene';
+import { BOSSES, getRarity, SKINS, WORLDS, POWER_UPS, Rarity, Skin, World, PowerUp } from '../gamedata';
+import { getPowerUpInventory, addPowerUp, titleCase } from '../gameHelpers';
+import { COLORS, FONT, RARITY_COLORS } from '../theme';
 
-const { width } = Dimensions.get('window');
+const RARITIES: Rarity[] = ['common', 'rare', 'epic', 'legendary'];
+const TABS = [['skins', 'Pointers'], ['worlds', 'Worlds'], ['powerups', 'Power-ups']] as const;
 
 const adUnitId = __DEV__ 
   ? TestIds.REWARDED 
@@ -27,7 +33,9 @@ const rewardedAd = RewardedAd.createForAdRequest(adUnitId, {
 export default function ShopScreen() {
   const router = useRouter();
   
-  const [activeTab, setActiveTab] = useState<'skins' | 'worlds' | 'powerups'>('skins'); 
+  const [activeTab, setActiveTab] = useState<(typeof TABS)[number][0]>('skins');
+  const [pickedSkin, setPickedSkin] = useState<string | null>(null);
+  const [pickedWorld, setPickedWorld] = useState<string | null>(null);
   
   const [bank, setBank] = useState(0);
   const [diamonds, setDiamonds] = useState(0);
@@ -45,13 +53,6 @@ export default function ShopScreen() {
 
   const [buyQuantities, setBuyQuantities] = useState<Record<string, number>>({});
   
-  const [flashRedId, setFlashRedId] = useState<string | null>(null);
-
-  const [errorModal, setErrorModal] = useState({ visible: false, missingAmount: 0, currency: '' });
-  const [unlockCelebration, setUnlockCelebration] = useState<{ visible: boolean; name: string; type: string; id: string }>({
-    visible: false, name: '', type: '', id: ''
-  });
-
   const [powerUpTutorialVisible, setPowerUpTutorialVisible] = useState(false);
 
   const [adLoaded, setAdLoaded] = useState(rewardedAd.loaded);
@@ -68,18 +69,12 @@ export default function ShopScreen() {
       RewardedAdEventType.EARNED_REWARD,
       async () => {
         if (pendingRewardId) {
-          const powerUpName = POWER_UPS.find(p => p.id === pendingRewardId)?.name || '';
           const newVal = await addPowerUp(pendingRewardId, 1);
           setInventory(prev => ({ ...prev, [pendingRewardId]: newVal }));
           Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
           
           checkPowerUpTutorial();
 
-          setUnlockCelebration({ visible: true, name: powerUpName, type: 'powerup', id: pendingRewardId });
-          setTimeout(() => {
-            setUnlockCelebration(prev => prev.type === 'powerup' ? { ...prev, visible: false } : prev);
-          }, 1500);
-          
           setPendingRewardId(null);
         }
       }
@@ -101,8 +96,6 @@ export default function ShopScreen() {
   }, [pendingRewardId]);
 
   useEffect(() => retryAdLoads(rewardedAd), []);
-
-  const nextUnlock = getNextUnlock(bank, diamonds, unlockedSkins, unlockedWorlds);
 
   useFocusEffect(
     useCallback(() => {
@@ -143,110 +136,60 @@ export default function ShopScreen() {
 
   const getQty = (id: string) => buyQuantities[id] || 1;
   
-  const triggerFlash = (id: string) => {
-    setFlashRedId(id);
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-    setTimeout(() => setFlashRedId(null), 400);
-  };
+  const getMaxQty = ({ price, currency }: PowerUp) => Math.max(1, Math.floor((currency === 'cash' ? bank : diamonds) / price));
 
-  const updateQty = (id: string, delta: number, price: number, currency: string) => {
-    let q = getQty(id) + delta;
-    if (q < 1) q = 1;
-    const funds = currency === 'cash' ? bank : diamonds;
-    const max = Math.floor(funds / price);
-    
-    if (max === 0) {
-      if (delta > 0) triggerFlash(id);
-      setBuyQuantities(prev => ({ ...prev, [id]: 1 }));
-      return;
-    }
-
-    if (q > max) {
-      triggerFlash(id);
-      q = max;
-    }
-    setBuyQuantities(prev => ({ ...prev, [id]: q }));
-  };
-
-  const setMaxQty = (id: string, price: number, currency: string) => {
-    const funds = currency === 'cash' ? bank : diamonds;
-    const max = Math.max(1, Math.floor(funds / price));
-    setBuyQuantities(prev => ({ ...prev, [id]: max }));
+  const setQty = (power: PowerUp, qty: number) => {
+    setBuyQuantities(prev => ({ ...prev, [power.id]: Math.min(getMaxQty(power), Math.max(1, qty)) }));
   };
 
   const ownsSkin = (skin: Skin) => unlockedSkins.includes(skin.id) || (!!skin.bossId && defeatedBosses.includes(skin.bossId));
 
-  const handlePurchase = async (item: Skin | World | PowerUp, type: 'skin' | 'world' | 'powerup', qty: number = 1) => {
-    const isSkin = type === 'skin';
-    const isWorld = type === 'world';
-    const isPowerUp = type === 'powerup';
-    
-    if (isSkin && !ownsSkin(item as Skin) && (item as Skin).bossId) {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-      return;
-    }
+  // Takes the price from the player's money. Returns false, and takes nothing, if there is not enough.
+  const pay = async (price: number, currency: 'cash' | 'diamond') => {
+    const left = (currency === 'cash' ? bank : diamonds) - price;
+    if (left < 0) return false;
+    if (currency === 'cash') setBank(left); else setDiamonds(left);
+    await SecureStore.setItemAsync(currency === 'cash' ? 'vault_bank' : 'vault_diamonds', left.toString());
+    return true;
+  };
 
-    if (isSkin && ownsSkin(item as Skin)) {
-      setEquippedSkin(item.id);
-      await SecureStore.setItemAsync('vault_equipped_skin', item.id);
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-      return;
-    }
-    if (isWorld && unlockedWorlds.includes(item.id)) {
-      setEquippedWorld(item.id);
-      await SecureStore.setItemAsync('vault_equipped_world', item.id);
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-      return;
-    }
+  const equipSkin = async (id: string) => {
+    setEquippedSkin(id);
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    await SecureStore.setItemAsync('vault_equipped_skin', id);
+  };
 
-    let canAfford = false;
-    let newBank = bank;
-    let newDiamonds = diamonds;
-    const totalCost = item.price * qty;
+  const equipWorld = async (id: string) => {
+    setEquippedWorld(id);
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    await SecureStore.setItemAsync('vault_equipped_world', id);
+  };
 
-    if (item.currency === 'cash' && bank >= totalCost) {
-      canAfford = true;
-      newBank = bank - totalCost;
-      setBank(newBank);
-      SecureStore.setItemAsync('vault_bank', newBank.toString());
-    } else if (item.currency === 'diamond' && diamonds >= totalCost) {
-      canAfford = true;
-      newDiamonds = diamonds - totalCost;
-      setDiamonds(newDiamonds);
-      SecureStore.setItemAsync('vault_diamonds', newDiamonds.toString());
-    }
+  const buySkin = async (skin: Skin) => {
+    if (skin.bossId || ownsSkin(skin) || !(await pay(skin.price, skin.currency))) return;
+    const unlocked = [...unlockedSkins, skin.id];
+    setUnlockedSkins(unlocked);
+    await SecureStore.setItemAsync('vault_unlocked_skins', JSON.stringify(unlocked));
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    await equipSkin(skin.id);
+  };
 
-    if (canAfford) {
-      if (isSkin) {
-        const newUnlocked = [...unlockedSkins, item.id];
-        setUnlockedSkins(newUnlocked);
-        SecureStore.setItemAsync('vault_unlocked_skins', JSON.stringify(newUnlocked));
-        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-        setUnlockCelebration({ visible: true, name: item.name, type: 'skin', id: item.id });
-      } else if (isWorld) {
-        const newUnlocked = [...unlockedWorlds, item.id];
-        setUnlockedWorlds(newUnlocked);
-        SecureStore.setItemAsync('vault_unlocked_worlds', JSON.stringify(newUnlocked));
-        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-        setUnlockCelebration({ visible: true, name: item.name, type: 'world', id: item.id });
-      } else if (isPowerUp) {
-        const newVal = await addPowerUp(item.id, qty);
-        setInventory(prev => ({ ...prev, [item.id]: newVal }));
-        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-        
-        checkPowerUpTutorial();
+  const buyWorld = async (world: World) => {
+    if (unlockedWorlds.includes(world.id) || !(await pay(world.price, world.currency))) return;
+    const unlocked = [...unlockedWorlds, world.id];
+    setUnlockedWorlds(unlocked);
+    await SecureStore.setItemAsync('vault_unlocked_worlds', JSON.stringify(unlocked));
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    await equipWorld(world.id);
+  };
 
-        setUnlockCelebration({ visible: true, name: item.name, type: 'powerup', id: item.id });
-        setTimeout(() => {
-          setUnlockCelebration(prev => prev.type === 'powerup' ? { ...prev, visible: false } : prev);
-        }, 1500);
-      }
-    } else {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-      const currentFunds = item.currency === 'cash' ? bank : diamonds;
-      const missing = totalCost - currentFunds;
-      setErrorModal({ visible: true, missingAmount: missing, currency: item.currency });
-    }
+  const buyPowerUp = async (power: PowerUp, qty: number) => {
+    if (!(await pay(power.price * qty, power.currency))) return;
+    const newVal = await addPowerUp(power.id, qty);
+    setInventory(prev => ({ ...prev, [power.id]: newVal }));
+    setQty(power, 1);
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    checkPowerUpTutorial();
   };
 
   const handleWatchAdForPowerUp = (powerUpId: string) => {
@@ -257,295 +200,206 @@ export default function ShopScreen() {
     }
   };
 
-  const renderWorld = (world: World) => {
-    const isUnlocked = unlockedWorlds.includes(world.id);
-    const isEquipped = equippedWorld === world.id;
-    
+  const shownSkin = SKINS.find((s) => s.id === (pickedSkin ?? equippedSkin)) ?? SKINS[0];
+  const shownWorld = WORLDS.find((w) => w.id === (pickedWorld ?? equippedWorld)) ?? WORLDS[0];
+
+  // The state of an item in the shop. Every card and the preview read it from here.
+  const getItem = (item: Skin | World) => {
+    const isSkin = 'trail' in item;
+    const boss = isSkin ? BOSSES.find((b) => b.id === item.bossId) : undefined;
+    return {
+      isEquipped: (isSkin ? equippedSkin : equippedWorld) === item.id,
+      isOwned: isSkin ? ownsSkin(item) : unlockedWorlds.includes(item.id),
+      boss,
+      missing: item.price - (item.currency === 'cash' ? bank : diamonds),
+    };
+  };
+
+  const renderStatus = (item: Skin | World) => {
+    const { isEquipped, isOwned, boss } = getItem(item);
+    if (isEquipped) return <Text style={[styles.status, { color: COLORS.gold }]}>Equipped</Text>;
+    if (isOwned) return <Text style={styles.status}>Owned</Text>;
+    if (boss) return <Text style={[styles.status, { color: '#B4BBC3' }]}>Boss prize</Text>;
+    return <Price amount={item.price} currency={item.currency} />;
+  };
+
+  const renderBuy = (price: number, currency: 'cash' | 'diamond', canBuy: boolean, buy: () => void) => (
+    <Button
+      small disabled={!canBuy} color={COLORS.target} onPress={buy}
+      label={`Buy ${currency === 'cash' ? '$' : ''}${price.toLocaleString()}`}
+      icon={currency === 'diamond' && <DiamondIcon color="#063A28" size={17} />}
+    />
+  );
+
+  const renderAction = (item: Skin | World, buy: () => void, equip: () => void) => {
+    const { isEquipped, isOwned, boss, missing } = getItem(item);
+    if (isEquipped) return <Button small outline disabled label="Equipped" color="#FFFFFF" onPress={equip} />;
+    if (isOwned) return <Button small label="Equip" color="#FFFFFF" onPress={equip} />;
+    if (boss) return <Text style={styles.note}>Beat {titleCase(boss.name)} to win it</Text>;
     return (
-      <TouchableOpacity key={world.id} style={[styles.shopItem, isEquipped && { borderColor: world.textPrimary, backgroundColor: 'rgba(255,255,255,0.05)' }]} onPress={() => handlePurchase(world, 'world')}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}>
-          <View style={{ marginRight: 14 }}><WorldThumb worldId={world.id} size={60} /></View>
-          <View style={{ flex: 1, paddingRight: 10 }}>
-            <Text style={styles.itemName} numberOfLines={1} adjustsFontSizeToFit>{world.name}</Text>
-            <Text style={styles.itemSpecs}>{world.trait}</Text>
-          </View>
-        </View>
-        <View style={{ alignItems: 'flex-end', minWidth: 60 }}>
-          {isEquipped ? <Text style={[styles.itemStatus, { color: world.textPrimary }]}>EQUIPPED</Text> : 
-           isUnlocked ? <Text style={[styles.itemStatus, { color: '#FFF' }]}>EQUIP</Text> : 
-           world.currency === 'diamond' ? <Text style={[styles.itemStatus, { color: '#00FFFF' }]}>💎 {world.price.toLocaleString()}</Text> :
-           <Text style={[styles.itemStatus, { color: '#00FF66' }]}>${world.price.toLocaleString()}</Text>}
-        </View>
+      <>
+        {renderBuy(item.price, item.currency, missing <= 0, buy)}
+        {missing > 0 && <Text style={styles.note}>{item.currency === 'cash' && '$'}{missing.toLocaleString()} more to go</Text>}
+      </>
+    );
+  };
+
+  const renderSkinCard = (skin: Skin) => {
+    const frame = RARITY_COLORS[getRarity(skin)];
+    return (
+      <TouchableOpacity
+        key={skin.id} accessibilityRole="button" accessibilityLabel={titleCase(skin.name)} activeOpacity={0.8} onPress={() => setPickedSkin(skin.id)}
+        style={[styles.card, { borderColor: frame, backgroundColor: `${frame}1F` }, shownSkin.id === skin.id && styles.cardPicked]}
+      >
+        <View style={styles.cardPicture}><PointerThumb skin={skin} /></View>
+        <Text style={styles.cardName} numberOfLines={1} adjustsFontSizeToFit>{titleCase(skin.name)}</Text>
+        {renderStatus(skin)}
       </TouchableOpacity>
     );
   };
 
-  const renderSkin = (skin: Skin) => {
-    const isUnlocked = ownsSkin(skin);
-    const trophyOf = BOSSES.find((b) => b.id === skin.bossId);
-    const isEquipped = equippedSkin === skin.id;
-    
+  const renderWorldCard = (world: World) => (
+    <TouchableOpacity
+      key={world.id} accessibilityRole="button" accessibilityLabel={titleCase(world.name)} activeOpacity={0.8} onPress={() => setPickedWorld(world.id)}
+      style={[styles.card, shownWorld.id === world.id && styles.cardPicked]}
+    >
+      <View style={styles.cardPicture}><WorldThumb worldId={world.id} /></View>
+      <Text style={styles.cardName} numberOfLines={1} adjustsFontSizeToFit>{titleCase(world.name)}</Text>
+      {renderStatus(world)}
+    </TouchableOpacity>
+  );
+
+  const renderPowerUp = (power: PowerUp) => {
+    const qty = getQty(power.id);
+    const total = power.price * qty;
+    const canBuy = (power.currency === 'cash' ? bank : diamonds) >= total;
     return (
-      <TouchableOpacity key={skin.id} style={[styles.shopItem, isEquipped && { borderColor: skin.color, backgroundColor: 'rgba(255,255,255,0.05)' }]} onPress={() => handlePurchase(skin, 'skin')}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}>
-          <View style={[styles.colorPreviewContainer, { shadowColor: skin.color, shadowRadius: skin.glow / 2 }]}>
-            {skin.shape === 'gradient' && skin.primaryColor && skin.secondaryColor ? (
-              <Svg width="20" height="20">
-                <Defs>
-                  <LinearGradient id={`grad-${skin.id}`} x1="0%" y1="0%" x2="100%" y2="100%">
-                    <Stop offset="0%" stopColor={skin.primaryColor} stopOpacity="1" />
-                    <Stop offset="100%" stopColor={skin.secondaryColor} stopOpacity="1" />
-                  </LinearGradient>
-                </Defs>
-                <Circle cx="10" cy="10" r="10" fill={`url(#grad-${skin.id})`} />
-              </Svg>
-            ) : (
-              <View style={{ width: 20, height: 20, borderRadius: 10, backgroundColor: skin.color }} />
-            )}
+      <View key={power.id} style={styles.powerCard}>
+        <View style={styles.powerTop}>
+          <View style={[styles.powerIcon, { borderColor: power.color }]}><PowerUpIcon id={power.id} color={power.color} size={30} /></View>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.powerName}>{titleCase(power.name)}</Text>
+            <Text style={styles.powerText}>{power.desc}</Text>
           </View>
-          <View style={{ flex: 1, paddingRight: 10 }}>
-            <Text style={styles.itemName} numberOfLines={1} adjustsFontSizeToFit>{skin.name}</Text>
-            <Text style={styles.itemSpecs}>{trophyOf ? `Prize for beating ${trophyOf.name}` : `Glow: ${skin.glow} | Width: ${skin.width}`}</Text>
+          <Text style={styles.powerCount}>x{inventory[power.id] || 0}</Text>
+        </View>
+        <View style={styles.powerRow}>
+          <TouchableOpacity accessibilityLabel="Less" onPress={() => setQty(power, qty - 1)} style={styles.qtyButton}><Text style={styles.qtyText}>-</Text></TouchableOpacity>
+          <Text style={styles.qtyValue} numberOfLines={1} adjustsFontSizeToFit>{qty}</Text>
+          <TouchableOpacity accessibilityLabel="More" onPress={() => setQty(power, qty + 1)} style={styles.qtyButton}><Text style={styles.qtyText}>+</Text></TouchableOpacity>
+          <TouchableOpacity onPress={() => setQty(power, getMaxQty(power))} style={styles.qtyButton}><Text style={[styles.qtyText, { fontSize: 14 }]}>Max</Text></TouchableOpacity>
+          <View style={{ flex: 1 }}>
+            {renderBuy(total, power.currency, canBuy, () => buyPowerUp(power, qty))}
           </View>
         </View>
-        <View style={{ alignItems: 'flex-end', minWidth: 60 }}>
-          {isEquipped ? <Text style={[styles.itemStatus, { color: skin.color }]}>EQUIPPED</Text> : 
-           isUnlocked ? <Text style={[styles.itemStatus, { color: '#FFF' }]}>EQUIP</Text> : 
-           trophyOf ? <Text style={[styles.itemStatus, { color: '#888' }]}>LOCKED</Text> :
-           skin.currency === 'diamond' ? <Text style={[styles.itemStatus, { color: '#00FFFF' }]}>💎 {skin.price.toLocaleString()}</Text> :
-           <Text style={[styles.itemStatus, { color: '#00FF66' }]}>${skin.price.toLocaleString()}</Text>}
-        </View>
-      </TouchableOpacity>
+        {adLoaded && <Button small outline label="Watch an ad for 1 free" color={COLORS.gold} onPress={() => handleWatchAdForPowerUp(power.id)} />}
+      </View>
     );
   };
+
+  const rarity = getRarity(shownSkin);
+  const isSkinTab = activeTab === 'skins';
 
   return (
     <SafeAreaView style={styles.safeArea}>
-      <View style={styles.container}>
-        <View style={styles.header}>
-          <View style={styles.bankContainer}>
-            <Text style={styles.bankLabel}>YOUR ASSETS</Text>
-            <Text style={styles.bankText}>${bank.toLocaleString()}</Text>
-            <Text style={styles.diamondText}>💎 {diamonds.toLocaleString()}</Text>
-          </View>
+      <View style={styles.header}>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Back" onPress={() => router.back()} style={styles.back}>
+          <Svg width={26} height={26} viewBox="0 0 24 24">
+            <Path d="M15 4L7 12L15 20" fill="none" stroke="#FFFFFF" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" />
+          </Svg>
+        </TouchableOpacity>
+        <Text style={styles.title}>Shop</Text>
+        <View style={styles.money}>
+          <Price amount={bank} currency="cash" size={18} />
+          <Price amount={diamonds} currency="diamond" size={18} />
         </View>
-
-        <Text style={styles.shopTitle}>BLACK MARKET</Text>
-
-        {nextUnlock && nextUnlock.missing > 0 && activeTab !== 'powerups' && (
-          <Text style={styles.nextUnlockHint}>
-            Next: {nextUnlock.name} — need {nextUnlock.currency === 'diamond' ? '💎' : '$'}
-            {nextUnlock.missing.toLocaleString()} more
-          </Text>
-        )}
-
-        <View style={styles.tabContainer}>
-          <TouchableOpacity style={[styles.tabButton, activeTab === 'skins' && styles.tabButtonActive]} onPress={() => setActiveTab('skins')}>
-            <Text style={[styles.tabText, activeTab === 'skins' && styles.tabTextActive]}>POINTERS</Text>
-          </TouchableOpacity>
-          <TouchableOpacity style={[styles.tabButton, activeTab === 'worlds' && styles.tabButtonActive]} onPress={() => setActiveTab('worlds')}>
-            <Text style={[styles.tabText, activeTab === 'worlds' && styles.tabTextActive]}>WORLDS</Text>
-          </TouchableOpacity>
-          <TouchableOpacity style={[styles.tabButton, activeTab === 'powerups' && styles.tabButtonActive]} onPress={() => setActiveTab('powerups')}>
-            <Text style={[styles.tabText, activeTab === 'powerups' && styles.tabTextActive]}>POWER-UPS</Text>
-          </TouchableOpacity>
-        </View>
-        
-        <ScrollView style={{ width: '100%', marginTop: 10 }} contentContainerStyle={{ alignItems: 'center', paddingBottom: 100 }}>
-          
-          {activeTab === 'skins' && (
-            <>
-              {SKINS.filter(s => s.currency === 'cash' && !s.bossId).map(renderSkin)}
-
-              <Text style={styles.categoryDivider}>--- PREMIUM POINTERS ---</Text>
-
-              {SKINS.filter(s => s.currency === 'diamond' && !s.bossId).map(renderSkin)}
-
-              <Text style={styles.categoryDivider}>--- BOSS TROPHIES ---</Text>
-
-              {SKINS.filter(s => s.bossId).map(renderSkin)}
-            </>
-          )}
-
-          {activeTab === 'worlds' && (
-            <>
-              {WORLDS.filter(w => w.currency === 'cash').map(renderWorld)}
-
-              <Text style={styles.categoryDivider}>--- PREMIUM WORLDS ---</Text>
-
-              {WORLDS.filter(w => w.currency === 'diamond').map(renderWorld)}
-            </>
-          )}
-
-          {activeTab === 'powerups' && POWER_UPS.map((power) => {
-            const currentStock = inventory[power.id] || 0;
-            const qty = getQty(power.id);
-            const totalCost = power.price * qty;
-
-            return (
-              <View key={power.id} style={[styles.shopItem, { flexDirection: 'column', alignItems: 'stretch' }]}>
-                
-                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 5 }}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1, paddingRight: 10 }}>
-                    <View style={[styles.colorPreviewContainer, { shadowColor: power.color }]}>
-                      <View style={{ width: 20, height: 20, borderRadius: 10, backgroundColor: power.color }} />
-                    </View>
-                    <View style={{ flex: 1 }}>
-                      <Text style={styles.itemName} numberOfLines={1} adjustsFontSizeToFit>{power.name}</Text>
-                      <Text style={[styles.itemSpecs, { lineHeight: 14 }]}>{power.desc}</Text>
-                      {currentStock > 0 && <Text style={{ color: '#00FF66', fontSize: 10, marginTop: 4, fontWeight: 'bold' }}>IN STOCK: {currentStock}</Text>}
-                    </View>
-                  </View>
-                </View>
-
-                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 10, backgroundColor: 'rgba(0,0,0,0.3)', padding: 10, borderRadius: 10 }}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                    <TouchableOpacity onPress={() => updateQty(power.id, -1, power.price, power.currency)} style={styles.qtyBtn}>
-                      <Text style={styles.qtyBtnText}>-</Text>
-                    </TouchableOpacity>
-                    <Text style={[styles.qtyValue, flashRedId === power.id && { color: '#FF3B30' }]}>{qty}</Text>
-                    <TouchableOpacity onPress={() => updateQty(power.id, 1, power.price, power.currency)} style={styles.qtyBtn}>
-                      <Text style={styles.qtyBtnText}>+</Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity onPress={() => setMaxQty(power.id, power.price, power.currency)} style={styles.maxBtn}>
-                      <Text style={styles.maxBtnText}>MAX</Text>
-                    </TouchableOpacity>
-                  </View>
-
-                  <TouchableOpacity onPress={() => handlePurchase(power, 'powerup', qty)} style={{ backgroundColor: 'rgba(255,255,255,0.1)', paddingVertical: 8, paddingHorizontal: 12, borderRadius: 10 }}>
-                    <Text style={[styles.itemStatus, { color: power.currency === 'diamond' ? '#00FFFF' : '#00FF66', fontSize: 14 }]}>
-                      BUY {qty} ({power.currency === 'diamond' ? `💎 ${totalCost.toLocaleString()}` : `$${totalCost.toLocaleString()}`})
-                    </Text>
-                  </TouchableOpacity>
-                </View>
-
-                {adLoaded && (
-                  <TouchableOpacity 
-                    onPress={() => handleWatchAdForPowerUp(power.id)} 
-                    style={{ backgroundColor: '#FF007F', paddingVertical: 10, borderRadius: 12, alignItems: 'center', marginTop: 10 }}
-                  >
-                    <Text style={{ color: '#FFF', fontWeight: '900', fontSize: 12, letterSpacing: 1 }}>WATCH AD FOR +1</Text>
-                  </TouchableOpacity>
-                )}
-
-              </View>
-            );
-          })}
-
-        </ScrollView>
-
-        <View style={styles.footer}>
-          <TouchableOpacity onPress={() => router.back()} style={styles.closeShopButton}>
-            <Text style={styles.closeShopText}>BACK TO MENU</Text>
-          </TouchableOpacity>
-        </View>
-
-        {powerUpTutorialVisible && (
-          <View style={styles.modalOverlay}>
-            <View style={[styles.modalContent, { borderColor: '#00FFFF', padding: 25 }]}>
-              <View style={{ marginBottom: 15 }}>
-                <Svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#00FFFF" strokeWidth="2">
-                  <Rect x="3" y="8" width="18" height="12" rx="2" ry="2" />
-                  <Path d="M16 8V6a2 2 0 00-2-2h-4a2 2 0 00-2 2v2" />
-                </Svg>
-              </View>
-              <Text style={[styles.modalTitle, { color: '#00FFFF', fontSize: 20 }]}>TACTICAL ARSENAL UNLOCKED</Text>
-              <Text style={[styles.modalText, { lineHeight: 22, fontSize: 14, color: '#DDD' }]}>
-                Your purchased items are stored in your tactical gear bag. During a live vault heist, tap the compact "ARSENAL" bag icon in the lower right corner to pop open your consumables instantly!
-              </Text>
-              <TouchableOpacity onPress={() => setPowerUpTutorialVisible(false)} style={[styles.modalButton, { backgroundColor: '#00FFFF', marginTop: 15 }]}>
-                <Text style={[styles.modalButtonText, { color: '#000' }]}>UNDERSTOOD</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        )}
-
-        {unlockCelebration.visible && unlockCelebration.type !== 'powerup' && (
-          <View style={styles.modalOverlay}>
-            <View style={[styles.modalContent, { borderColor: '#00FF66' }]}>
-              <Text style={[styles.modalTitle, { color: '#00FF66' }]}>UNLOCKED</Text>
-              <Text style={styles.modalText}>{unlockCelebration.name} is now in your arsenal.</Text>
-              <TouchableOpacity
-                onPress={() => {
-                  if (unlockCelebration.type === 'skin') {
-                    setEquippedSkin(unlockCelebration.id);
-                    SecureStore.setItemAsync('vault_equipped_skin', unlockCelebration.id);
-                  } else {
-                    setEquippedWorld(unlockCelebration.id);
-                    SecureStore.setItemAsync('vault_equipped_world', unlockCelebration.id);
-                  }
-                  setUnlockCelebration({ visible: false, name: '', type: '', id: '' });
-                }}
-                style={[styles.modalButton, { backgroundColor: '#00FF66', marginTop: 15 }]}
-              >
-                <Text style={[styles.modalButtonText, { color: '#0A0A0A' }]}>EQUIP & HACK</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        )}
-
-        {unlockCelebration.visible && unlockCelebration.type === 'powerup' && (
-          <View style={styles.modalOverlay}>
-            <View style={[styles.modalContent, { borderColor: '#00FF66', padding: 20 }]}>
-              <Text style={[styles.modalTitle, { color: '#00FF66', fontSize: 20, marginBottom: 5 }]}>ACQUIRED</Text>
-              <Text style={styles.modalText}>{unlockCelebration.name} added to inventory.</Text>
-            </View>
-          </View>
-        )}
-
-        {errorModal.visible && (
-          <View style={styles.modalOverlay}>
-            <View style={styles.modalContent}>
-              <Text style={styles.modalTitle}>ACCESS DENIED</Text>
-              <Text style={styles.modalText}>Insufficient Funds.</Text>
-              <Text style={styles.modalSubText}>
-                You need {errorModal.currency === 'diamond' ? '💎' : '$'}{errorModal.missingAmount.toLocaleString()} more to acquire this.
-              </Text>
-              <TouchableOpacity onPress={() => setErrorModal({ ...errorModal, visible: false })} style={styles.modalButton}>
-                <Text style={styles.modalButtonText}>ACKNOWLEDGE</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        )}
       </View>
+
+      {activeTab !== 'powerups' && (
+        <View style={styles.preview}>
+          <WorldScene worldId={isSkinTab ? equippedWorld : shownWorld.id} isStill />
+          <VaultPreview worldId={isSkinTab ? equippedWorld : shownWorld.id} skin={isSkinTab ? shownSkin : SKINS.find((s) => s.id === equippedSkin) ?? SKINS[0]} size={176} />
+          <View style={styles.previewInfo}>
+            <Text style={styles.previewName} numberOfLines={2} adjustsFontSizeToFit>{titleCase((isSkinTab ? shownSkin : shownWorld).name)}</Text>
+            {isSkinTab
+              ? <Text style={[styles.previewText, { color: RARITY_COLORS[rarity] }]}>{titleCase(rarity)}</Text>
+              : <Text style={styles.previewText}>{shownWorld.trait}</Text>}
+            <View style={styles.previewAction}>
+              {isSkinTab
+                ? renderAction(shownSkin, () => buySkin(shownSkin), () => equipSkin(shownSkin.id))
+                : renderAction(shownWorld, () => buyWorld(shownWorld), () => equipWorld(shownWorld.id))}
+            </View>
+          </View>
+        </View>
+      )}
+
+      <View style={styles.tabs}>
+        {TABS.map(([id, label]) => (
+          <TouchableOpacity key={id} accessibilityRole="button" onPress={() => setActiveTab(id)} style={[styles.tab, activeTab === id && styles.tabActive]}>
+            <Text style={[styles.tabText, activeTab === id && { color: '#14100A' }]}>{label}</Text>
+          </TouchableOpacity>
+        ))}
+      </View>
+
+      <ScrollView key={activeTab} style={{ flex: 1 }} contentContainerStyle={styles.list}>
+        {isSkinTab && RARITIES.map((level) => (
+          <React.Fragment key={level}>
+            <Text style={[styles.section, { color: RARITY_COLORS[level] }]}>{titleCase(level)}</Text>
+            {SKINS.filter((s) => getRarity(s) === level).map(renderSkinCard)}
+          </React.Fragment>
+        ))}
+        {activeTab === 'worlds' && WORLDS.map(renderWorldCard)}
+        {activeTab === 'powerups' && POWER_UPS.map(renderPowerUp)}
+      </ScrollView>
+
+      {powerUpTutorialVisible && (
+        <View style={styles.modalOverlay}>
+          <View style={styles.modal}>
+            <Text style={styles.modalTitle}>It is in your bag</Text>
+            <Text style={styles.modalText}>During a heist, tap the Arsenal bag in the lower right corner to use it.</Text>
+            <Button small label="Got it" color={COLORS.target} onPress={() => setPowerUpTutorialVisible(false)} />
+          </View>
+        </View>
+      )}
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  safeArea: { flex: 1, backgroundColor: '#050505' },
-  container: { flex: 1, paddingTop: 20 },
-  header: { paddingHorizontal: 30, marginBottom: 20 },
-  bankContainer: { alignItems: 'flex-start' },
-  bankLabel: { color: '#666', fontSize: 14, fontWeight: 'bold', letterSpacing: 2 },
-  bankText: { color: '#00FF66', fontSize: 24, fontWeight: '900' },
-  diamondText: { color: '#00FFFF', fontSize: 18, fontWeight: 'bold', marginTop: 5 },
-  shopTitle: { fontSize: 32, color: '#FFF', fontWeight: '900', letterSpacing: 2, textAlign: 'center', marginBottom: 8 },
-  nextUnlockHint: { color: '#FFCC00', fontSize: 12, fontWeight: 'bold', textAlign: 'center', marginBottom: 12, paddingHorizontal: 24 },
-  tabContainer: { flexDirection: 'row', justifyContent: 'center', gap: 10, marginBottom: 10 },
-  tabButton: { paddingVertical: 10, paddingHorizontal: 15, borderRadius: 20, borderWidth: 1, borderColor: '#333' },
-  tabButtonActive: { backgroundColor: '#FFCC00', borderColor: '#FFCC00' },
-  tabText: { color: '#666', fontWeight: 'bold', fontSize: 12 },
-  tabTextActive: { color: '#000', fontWeight: '900' },
-  categoryDivider: { color: '#666', fontSize: 12, fontWeight: 'bold', textAlign: 'center', marginVertical: 15, letterSpacing: 2 },
-  shopItem: { width: '90%', backgroundColor: '#111', borderWidth: 1, borderColor: '#222', padding: 18, borderRadius: 15, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 15 },
-  colorPreviewContainer: { marginRight: 15, shadowOffset: { width: 0, height: 0 }, shadowOpacity: 1 },
-  itemName: { color: '#FFF', fontSize: 16, fontWeight: 'bold', letterSpacing: 1 },
-  itemSpecs: { color: '#666', fontSize: 11, marginTop: 3 },
-  itemStatus: { fontWeight: '900', fontSize: 16 },
-  qtyBtn: { backgroundColor: '#333', width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
-  qtyBtnText: { color: '#FFF', fontSize: 16, fontWeight: 'bold' },
-  qtyValue: { color: '#FFF', fontSize: 16, fontWeight: 'bold', minWidth: 20, textAlign: 'center' },
-  maxBtn: { backgroundColor: '#FFCC00', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8 },
-  maxBtnText: { color: '#000', fontSize: 10, fontWeight: '900' },
-  footer: { position: 'absolute', bottom: 30, width: '100%', alignItems: 'center', zIndex: 10 },
-  closeShopButton: { backgroundColor: '#FFF', paddingVertical: 15, width: '90%', borderRadius: 30, alignItems: 'center', shadowColor: '#FFF', shadowOpacity: 0.2, shadowRadius: 10 },
-  closeShopText: { color: '#0A0A0A', fontWeight: '900', fontSize: 16, letterSpacing: 1 },
-  modalOverlay: { position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, backgroundColor: 'rgba(0,0,0,0.85)', justifyContent: 'center', alignItems: 'center', zIndex: 100 },
-  modalContent: { width: '80%', backgroundColor: '#111', borderWidth: 2, borderColor: '#FF3B30', padding: 25, borderRadius: 20, alignItems: 'center' },
-  modalTitle: { fontSize: 24, color: '#FF3B30', fontWeight: '900', letterSpacing: 2, marginBottom: 10 },
-  modalText: { color: '#FFF', fontSize: 16, textAlign: 'center', marginBottom: 5 },
-  modalSubText: { color: '#666', fontSize: 14, textAlign: 'center', marginBottom: 25, fontWeight: 'bold' },
-  modalButton: { backgroundColor: '#FF3B30', paddingVertical: 12, paddingHorizontal: 30, borderRadius: 30 },
-  modalButtonText: { color: '#FFF', fontWeight: '900', fontSize: 14 },
+  safeArea: { flex: 1, backgroundColor: '#07090C' },
+  header: { flexDirection: 'row', alignItems: 'center', height: 56, paddingRight: 20 },
+  back: { width: 52, height: 52, alignItems: 'center', justifyContent: 'center' },
+  title: { color: '#FFFFFF', fontFamily: FONT.bold, fontSize: 28, flex: 1 },
+  money: { flexDirection: 'row', gap: 14 },
+  preview: { height: 200, flexDirection: 'row', alignItems: 'center', overflow: 'hidden', paddingHorizontal: 12, gap: 12 },
+  previewInfo: { flex: 1, backgroundColor: 'rgba(5,6,10,0.76)', borderRadius: 16, padding: 12, minHeight: 150 },
+  previewName: { color: '#FFFFFF', fontFamily: FONT.bold, fontSize: 21 },
+  previewText: { color: '#D5DAE0', fontFamily: FONT.medium, fontSize: 14, marginTop: 2 },
+  previewAction: { marginTop: 'auto', paddingTop: 8 },
+  note: { color: '#D5DAE0', fontFamily: FONT.medium, fontSize: 13, textAlign: 'center', marginTop: 4 },
+  tabs: { flexDirection: 'row', gap: 8, paddingHorizontal: 16, paddingVertical: 12 },
+  tab: { flex: 1, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: '#171B21' },
+  tabActive: { backgroundColor: COLORS.gold },
+  tabText: { color: '#D5DAE0', fontFamily: FONT.semibold, fontSize: 15 },
+  list: { flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: 12, paddingBottom: 40 },
+  section: { width: '100%', fontFamily: FONT.bold, fontSize: 17, marginHorizontal: 4, marginTop: 10, marginBottom: 2 },
+  card: { width: '31.3%', margin: '1%', borderRadius: 14, borderWidth: 1.5, borderColor: '#333B45', backgroundColor: '#12161B', alignItems: 'center', padding: 6, paddingBottom: 10 },
+  cardPicked: { borderColor: '#FFFFFF', borderWidth: 2.5, padding: 5, paddingBottom: 9 },
+  cardPicture: { width: '100%', aspectRatio: 1, borderRadius: 10, overflow: 'hidden', backgroundColor: '#1D2229' },
+  cardName: { color: '#FFFFFF', fontFamily: FONT.semibold, fontSize: 13, marginTop: 6, marginBottom: 2 },
+  status: { color: '#FFFFFF', fontFamily: FONT.bold, fontSize: 14 },
+  powerCard: { width: '100%', backgroundColor: '#12161B', borderWidth: 1.5, borderColor: '#333B45', borderRadius: 16, padding: 14, gap: 12, marginBottom: 12 },
+  powerTop: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  powerIcon: { width: 54, height: 54, borderRadius: 14, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center', backgroundColor: '#07090C' },
+  powerName: { color: '#FFFFFF', fontFamily: FONT.bold, fontSize: 18 },
+  powerText: { color: '#D5DAE0', fontFamily: FONT.medium, fontSize: 14 },
+  powerCount: { color: '#FFFFFF', fontFamily: FONT.bold, fontSize: 20 },
+  powerRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  qtyButton: { minWidth: 44, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: '#262C34' },
+  qtyText: { color: '#FFFFFF', fontFamily: FONT.bold, fontSize: 20 },
+  qtyValue: { color: '#FFFFFF', fontFamily: FONT.bold, fontSize: 18, width: 32, textAlign: 'center' },
+  modalOverlay: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(0,0,0,0.85)', justifyContent: 'center', alignItems: 'center', zIndex: 100 },
+  modal: { width: '82%', backgroundColor: '#12161B', borderWidth: 1.5, borderColor: COLORS.target, borderRadius: 20, padding: 22, gap: 12 },
+  modalTitle: { color: '#FFFFFF', fontFamily: FONT.bold, fontSize: 24, textAlign: 'center' },
+  modalText: { color: '#D5DAE0', fontFamily: FONT.medium, fontSize: 16, lineHeight: 22, textAlign: 'center' },
 });

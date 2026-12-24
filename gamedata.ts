@@ -4,12 +4,19 @@ export interface Skin {
   currency: 'cash' | 'diamond';
   price: number;
   color: string;
-  glow: number;
-  width: number;
-  shape: 'standard' | 'spiked' | 'lightning' | 'gradient' | 'binary' | 'chain';
-  primaryColor?: string;
-  secondaryColor?: string;
+  accent: string;
+  trail: 'smooth' | 'dashes' | 'dots' | 'twin' | 'fade';
   bossId?: string; // a trophy: earned by beating this boss, never sold
+}
+
+export type Rarity = 'common' | 'rare' | 'epic' | 'legendary';
+
+// A diamond counts as $1,000. Trophies can't be bought, so they get the top level.
+export function getRarity({ price, currency, bossId }: Pick<Skin, 'price' | 'currency' | 'bossId'>): Rarity {
+  const cost = currency === 'cash' ? price : price * 1000;
+  if (bossId || cost >= 1000000) return 'legendary';
+  if (cost >= 100000) return 'epic';
+  return cost >= 5000 ? 'rare' : 'common';
 }
 
 export interface World {
@@ -90,44 +97,44 @@ export interface Boss {
 
 export const SKINS: Skin[] = [
   // --- CASH SKINS ---
-  { id: 'white', name: 'STANDARD WHITE', currency: 'cash', price: 0, color: '#FFFFFF', glow: 5, width: 4, shape: 'standard' },
-  { id: 'pink', name: 'NEON PINK', currency: 'cash', price: 350, color: '#FF007F', glow: 8, width: 4, shape: 'standard' },
-  { id: 'cyan', name: 'CYBER CYAN', currency: 'cash', price: 1000, color: '#00F0FF', glow: 8, width: 4, shape: 'standard' },
-  { id: 'gold', name: 'SOLID GOLD', currency: 'cash', price: 1500, color: '#FFD700', glow: 12, width: 5, shape: 'spiked' },
-  { id: 'phantom', name: 'PHANTOM GREY', currency: 'cash', price: 2000, color: '#2C2C2E', glow: 10, width: 5, shape: 'standard' }, 
-  { id: 'plasma', name: 'PLASMA SHOCK', currency: 'cash', price: 2500, color: '#FF9900', glow: 18, width: 6, shape: 'lightning' },
-  { id: 'emerald', name: 'EMERALD DAGGER', currency: 'cash', price: 5000, color: '#00FF88', glow: 15, width: 6, shape: 'spiked' },
-  { id: 'titan_white', name: 'TITAN WHITE', currency: 'cash', price: 8500, color: '#FFFFFF', glow: 15, width: 12, shape: 'standard' }, 
-  { id: 'void', name: 'VOID MATTER', currency: 'cash', price: 10000, color: '#8A2BE2', glow: 25, width: 8, shape: 'lightning' },
-  { id: 'obsidian', name: 'OBSIDIAN BLACK', currency: 'cash', price: 15000, color: '#0A0A0A', glow: 15, width: 7, shape: 'standard' }, 
-  { id: 'glitch', name: 'GLITCH CORE', currency: 'cash', price: 25000, color: '#FF0055', glow: 30, width: 7, shape: 'standard' },
-  { id: 'hacker_king', name: 'HACKER KING', currency: 'cash', price: 50000, color: '#FF4500', glow: 40, width: 10, shape: 'lightning' },
-  { id: 'cyber_demon', name: 'CYBER DEMON', currency: 'cash', price: 75000, color: '#FF0000', glow: 20, width: 8, shape: 'gradient', primaryColor: '#FF0000', secondaryColor: '#111111' },
-  { id: 'neon_voltage', name: 'NEON VOLTAGE', currency: 'cash', price: 100000, color: '#FFFF00', glow: 25, width: 8, shape: 'gradient', primaryColor: '#FFFF00', secondaryColor: '#0000FF' },
-  { id: 'synthwave', name: 'SYNTHWAVE', currency: 'cash', price: 150000, color: '#FF00FF', glow: 20, width: 8, shape: 'gradient', primaryColor: '#FF00FF', secondaryColor: '#00FFFF' },
-  { id: 'toxic_spill', name: 'TOXIC SPILL', currency: 'cash', price: 200000, color: '#39FF14', glow: 25, width: 8, shape: 'gradient', primaryColor: '#39FF14', secondaryColor: '#8A2BE2' },
-  { id: 'blood_orange', name: 'BLOOD ORANGE', currency: 'cash', price: 250000, color: '#FF4500', glow: 20, width: 8, shape: 'gradient', primaryColor: '#FF4500', secondaryColor: '#FF0000' },
+  { id: 'white', name: 'STANDARD WHITE', currency: 'cash', price: 0, color: '#FFFFFF', accent: '#AEB6C2', trail: 'smooth' },
+  { id: 'pink', name: 'NEON PINK', currency: 'cash', price: 350, color: '#FF007F', accent: '#FFD1E6', trail: 'smooth' },
+  { id: 'cyan', name: 'CYBER CYAN', currency: 'cash', price: 1000, color: '#00F0FF', accent: '#CFFBFF', trail: 'dashes' },
+  { id: 'gold', name: 'SOLID GOLD', currency: 'cash', price: 1500, color: '#FFD700', accent: '#FFF3A8', trail: 'smooth' },
+  { id: 'phantom', name: 'PHANTOM GREY', currency: 'cash', price: 2000, color: '#2C2C2E', accent: '#8A8F99', trail: 'twin' }, 
+  { id: 'plasma', name: 'PLASMA SHOCK', currency: 'cash', price: 2500, color: '#FF9900', accent: '#FFE9B0', trail: 'dashes' },
+  { id: 'emerald', name: 'EMERALD DAGGER', currency: 'cash', price: 5000, color: '#00FF88', accent: '#C9FFE4', trail: 'smooth' },
+  { id: 'titan_white', name: 'TITAN WHITE', currency: 'cash', price: 8500, color: '#FFFFFF', accent: '#8E9AA8', trail: 'twin' }, 
+  { id: 'void', name: 'VOID MATTER', currency: 'cash', price: 10000, color: '#8A2BE2', accent: '#E2C2FF', trail: 'dots' },
+  { id: 'obsidian', name: 'OBSIDIAN BLACK', currency: 'cash', price: 15000, color: '#0A0A0A', accent: '#5E6673', trail: 'smooth' }, 
+  { id: 'glitch', name: 'GLITCH CORE', currency: 'cash', price: 25000, color: '#FF0055', accent: '#00F0FF', trail: 'dashes' },
+  { id: 'hacker_king', name: 'HACKER KING', currency: 'cash', price: 50000, color: '#FF4500', accent: '#FFD700', trail: 'twin' },
+  { id: 'cyber_demon', name: 'CYBER DEMON', currency: 'cash', price: 75000, color: '#FF0000', accent: '#6E0010', trail: 'fade' },
+  { id: 'neon_voltage', name: 'NEON VOLTAGE', currency: 'cash', price: 100000, color: '#FFFF00', accent: '#3D6BFF', trail: 'fade' },
+  { id: 'synthwave', name: 'SYNTHWAVE', currency: 'cash', price: 150000, color: '#FF00FF', accent: '#00FFFF', trail: 'fade' },
+  { id: 'toxic_spill', name: 'TOXIC SPILL', currency: 'cash', price: 200000, color: '#39FF14', accent: '#8A2BE2', trail: 'dots' },
+  { id: 'blood_orange', name: 'BLOOD ORANGE', currency: 'cash', price: 250000, color: '#FF4500', accent: '#FFC06B', trail: 'fade' },
 
   // --- DIAMOND SKINS ---
-  { id: 'ruby', name: 'BLOOD RUBY', currency: 'diamond', price: 100, color: '#E0115F', glow: 15, width: 6, shape: 'spiked' },
-  { id: 'matrix', name: 'THE MATRIX', currency: 'diamond', price: 200, color: '#00FF41', glow: 20, width: 7, shape: 'standard' },
-  { id: 'onyx', name: 'ONYX SPIKE', currency: 'diamond', price: 350, color: '#000000', glow: 25, width: 8, shape: 'spiked' }, 
-  { id: 'binary_code', name: 'BINARY CODE', currency: 'diamond', price: 400, color: '#00FF41', glow: 15, width: 5, shape: 'binary' },
-  { id: 'quantum', name: 'QUANTUM RIFT', currency: 'diamond', price: 500, color: '#007FFF', glow: 25, width: 7, shape: 'lightning' },
-  { id: 'hash_chain', name: 'HASH CHAIN', currency: 'diamond', price: 800, color: '#F7931A', glow: 20, width: 8, shape: 'chain' },
-  { id: 'reaper', name: 'SOUL REAPER', currency: 'diamond', price: 1000, color: '#4B0082', glow: 35, width: 9, shape: 'spiked' },
-  { id: 'dragon_spike', name: 'DRAGON TOOTH', currency: 'diamond', price: 2500, color: '#FF0000', glow: 35, width: 12, shape: 'spiked' },
-  { id: 'divine', name: 'DIVINE ENTITY', currency: 'diamond', price: 6000, color: '#FFFFFF', glow: 60, width: 15, shape: 'lightning' },
+  { id: 'ruby', name: 'BLOOD RUBY', currency: 'diamond', price: 100, color: '#E0115F', accent: '#FF9FC4', trail: 'smooth' },
+  { id: 'matrix', name: 'THE MATRIX', currency: 'diamond', price: 200, color: '#00FF41', accent: '#C8FFD5', trail: 'dashes' },
+  { id: 'onyx', name: 'ONYX SPIKE', currency: 'diamond', price: 350, color: '#000000', accent: '#B9C0CC', trail: 'twin' }, 
+  { id: 'binary_code', name: 'BINARY CODE', currency: 'diamond', price: 400, color: '#00FF41', accent: '#C8FFD5', trail: 'dashes' },
+  { id: 'quantum', name: 'QUANTUM RIFT', currency: 'diamond', price: 500, color: '#007FFF', accent: '#BFE0FF', trail: 'dots' },
+  { id: 'hash_chain', name: 'HASH CHAIN', currency: 'diamond', price: 800, color: '#F7931A', accent: '#FFE0B0', trail: 'dashes' },
+  { id: 'reaper', name: 'SOUL REAPER', currency: 'diamond', price: 1000, color: '#4B0082', accent: '#C9A6FF', trail: 'fade' },
+  { id: 'dragon_spike', name: 'DRAGON TOOTH', currency: 'diamond', price: 2500, color: '#FF0000', accent: '#FFB000', trail: 'fade' },
+  { id: 'divine', name: 'DIVINE ENTITY', currency: 'diamond', price: 6000, color: '#FFFFFF', accent: '#FFD766', trail: 'twin' },
   
   // --- V2.0 PREMIUM DIAMOND SKINS ---
-  { id: 'astral_forged', name: 'ASTRAL FORGE', currency: 'diamond', price: 12000, color: '#00FFFF', glow: 45, width: 12, shape: 'lightning' },
-  { id: 'omega_core', name: 'OMEGA CORE', currency: 'diamond', price: 25000, color: '#FF00FF', glow: 60, width: 14, shape: 'binary' },
-  { id: 'god_mode', name: 'GOD MODE', currency: 'diamond', price: 50000, color: '#FFFFFF', glow: 100, width: 18, shape: 'gradient', primaryColor: '#FFFFFF', secondaryColor: '#FFD700' },
+  { id: 'astral_forged', name: 'ASTRAL FORGE', currency: 'diamond', price: 12000, color: '#00FFFF', accent: '#FFFFFF', trail: 'dots' },
+  { id: 'omega_core', name: 'OMEGA CORE', currency: 'diamond', price: 25000, color: '#FF00FF', accent: '#7DF9FF', trail: 'twin' },
+  { id: 'god_mode', name: 'GOD MODE', currency: 'diamond', price: 50000, color: '#FFFFFF', accent: '#FFC400', trail: 'fade' },
 
   // --- BOSS TROPHIES ---
-  { id: 'trophy_mainframe', name: 'RED EYE', currency: 'cash', price: 0, color: '#FF3B30', glow: 25, width: 9, shape: 'gradient', primaryColor: '#FFFFFF', secondaryColor: '#FF3B30', bossId: 'boss_mainframe' },
-  { id: 'trophy_quantum', name: 'QUANTUM ARC', currency: 'cash', price: 0, color: '#00FFFF', glow: 30, width: 9, shape: 'lightning', bossId: 'boss_quantum' },
-  { id: 'trophy_overlord', name: 'OVERLORD FANG', currency: 'cash', price: 0, color: '#FF00FF', glow: 35, width: 10, shape: 'spiked', bossId: 'boss_ai_overlord' },
+  { id: 'trophy_mainframe', name: 'RED EYE', currency: 'cash', price: 0, color: '#FF3B30', accent: '#FFFFFF', trail: 'fade', bossId: 'boss_mainframe' },
+  { id: 'trophy_quantum', name: 'QUANTUM ARC', currency: 'cash', price: 0, color: '#00FFFF', accent: '#E3FFFF', trail: 'dots', bossId: 'boss_quantum' },
+  { id: 'trophy_overlord', name: 'OVERLORD FANG', currency: 'cash', price: 0, color: '#FF00FF', accent: '#FFD0FF', trail: 'twin', bossId: 'boss_ai_overlord' },
 ];
 
 export const WORLDS: World[] = [

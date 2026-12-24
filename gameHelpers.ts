@@ -500,3 +500,5 @@ export function applyMineHit(score: number, combo: number, multiplier: number, m
     multiplier: Math.max(minMultiplier, Math.floor(multiplier / 2)),
   };
 }
+
+export const titleCase = (text: string) => text.toLowerCase().replace(/(^|[\s.-])\w/g, (c) => c.toUpperCase());

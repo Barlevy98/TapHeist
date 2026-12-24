@@ -20,7 +20,7 @@ it('draws a different scene for every world', async () => {
 });
 
 it('draws a different shop picture for every world', async () => {
-  const pictures = await drawAll((world) => <WorldThumb worldId={world.id} size={60} />);
+  const pictures = await drawAll((world) => <WorldThumb worldId={world.id} />);
   expect(new Set(pictures).size).toBe(WORLDS.length);
 });
 

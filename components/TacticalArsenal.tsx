@@ -2,7 +2,8 @@ import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { FONT } from '../theme';
-import Svg, { Path, Polygon, Rect } from 'react-native-svg';
+import Svg, { Path, Rect } from 'react-native-svg';
+import { PowerUpIcon } from './PowerUpIcon';
 
 export default function TacticalArsenal({
   gameState,
@@ -25,28 +26,21 @@ export default function TacticalArsenal({
     <View style={styles.arsenalContainer} pointerEvents="box-none">
       <Animated.View style={[styles.tacticalBtnWrapper, bagItem3Style]} pointerEvents={isInventoryOpen ? "auto" : "none"}>
         <TouchableOpacity style={[styles.tacticalBtn, inventory.precision_focus === 0 && { opacity: 0.3 }]} onPress={activateFocus} disabled={inventory.precision_focus === 0 || focusTapsLeft > 0}>
-          <Svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#FFCC00" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-            <Path d="M4 8V4h4M20 8V4h-4M4 16v4h4M20 16v4h-4M12 8v8M8 12h8" />
-          </Svg>
+          <PowerUpIcon id="precision_focus" color="#FFCC00" size={22} />
           <Text style={[styles.powerCount, { color: '#FFCC00' }]}>{inventory.precision_focus}</Text>
         </TouchableOpacity>
       </Animated.View>
 
       <Animated.View style={[styles.tacticalBtnWrapper, bagItem2Style]} pointerEvents={isInventoryOpen ? "auto" : "none"}>
         <TouchableOpacity style={[styles.tacticalBtn, inventory.time_freeze === 0 && { opacity: 0.3 }]} onPress={activateFreeze} disabled={inventory.time_freeze === 0 || isFrozen}>
-          <Svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#00FFFF" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-            <Polygon points="12 2 22 8 22 16 12 22 2 16 2 8" />
-            <Path d="M12 7v5l3 3" />
-          </Svg>
+          <PowerUpIcon id="time_freeze" color="#00FFFF" size={22} />
           <Text style={[styles.powerCount, { color: '#00FFFF' }]}>{inventory.time_freeze}</Text>
         </TouchableOpacity>
       </Animated.View>
 
       <Animated.View style={[styles.tacticalBtnWrapper, bagItem1Style]} pointerEvents={isInventoryOpen ? "auto" : "none"}>
         <TouchableOpacity style={[styles.tacticalBtn, inventory.smart_shield === 0 && { opacity: 0.3 }]} onPress={activateShield} disabled={inventory.smart_shield === 0 || isShieldActive}>
-          <Svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#00FF66" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-            <Path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
-          </Svg>
+          <PowerUpIcon id="smart_shield" color="#00FF66" size={22} />
           <Text style={[styles.powerCount, { color: '#00FF66' }]}>{inventory.smart_shield}</Text>
         </TouchableOpacity>
       </Animated.View>
