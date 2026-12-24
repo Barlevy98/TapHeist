@@ -3,6 +3,8 @@ import { StyleSheet, View, Text } from 'react-native';
 import Animated, { useSharedValue, useAnimatedStyle, withTiming, withSequence, withRepeat, cancelAnimation, Easing } from 'react-native-reanimated';
 import Svg, { Circle, Path, G } from 'react-native-svg';
 import { Pointer } from './Pointer';
+import HitBurst from './HitBurst';
+import { PERFECT_PART } from '../gameHelpers';
 import { arcPath, polar, VaultBase, VaultHub, VaultWheel } from './VaultBody';
 import { BossArmor, BossHub, BossStatus } from './BossStage';
 import { COLORS, FONT, getVaultTheme } from '../theme';
@@ -22,6 +24,7 @@ export default function VaultRing({
   zoneSize = 45,
   gameState,
   hitFlashStyle,
+  lastHit = null,
   pointerAnimatedStyle,
   direction = 1,
   activeSkin,
@@ -127,6 +130,12 @@ export default function VaultRing({
           <Path d={arcPath(c, radius, targetAngle, targetEnd)} stroke={targetColor} strokeOpacity={0.28} strokeWidth={STROKE_WIDTH + 10} fill="none" />
           <Path d={arcPath(c, radius, targetAngle, targetEnd)} stroke={targetColor} strokeWidth={STROKE_WIDTH - 3} fill="none" />
           <Path d={arcPath(c, radius + 6, targetAngle + 1, targetEnd - 1)} stroke="#FFFFFF" strokeOpacity={0.6} strokeWidth={2} fill="none" />
+          {isRunning && !isTargetArmored && (
+            <Path
+              d={arcPath(c, radius, targetAngle + (zoneSize * (1 - PERFECT_PART)) / 2, targetAngle + (zoneSize * (1 + PERFECT_PART)) / 2)}
+              stroke={activeBoss ? activeBoss.themeColor : '#FFFFFF'} strokeOpacity={0.5} strokeWidth={STROKE_WIDTH - 3} fill="none"
+            />
+          )}
 
           {isTargetArmored && (
             <>
@@ -170,6 +179,8 @@ export default function VaultRing({
           </Animated.View>
         )}
       </View>
+
+      {isRunning && <HitBurst hit={lastHit} size={CIRCLE_SIZE} trackRadius={radius} />}
 
       {gameState === 'BOSS_BATTLE' && activeBoss && <BossStatus boss={activeBoss} hitsLeft={bossHitsLeft} />}
 
