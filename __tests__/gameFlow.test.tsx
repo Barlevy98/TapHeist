@@ -300,6 +300,18 @@ describe('first heist', () => {
   });
 });
 
+describe('change cue', () => {
+  it('is on the ring one hit before the pointer reverses, and gone after it', async () => {
+    await start();
+    await playTo(3);
+    expect(screen.queryAllByTestId('cue-reverse')).toHaveLength(0);
+    await tap();
+    expect(screen.queryAllByTestId('cue-reverse').length).toBeGreaterThan(0);
+    await tap();
+    expect(screen.queryAllByTestId('cue-reverse')).toHaveLength(0);
+  });
+});
+
 describe('rating window', () => {
   const beatBest = async (saved: Record<string, string>) => {
     await start({ stat_maxCombo: '12', stat_total_heists: '11', stat_sessions: '3', ...saved });

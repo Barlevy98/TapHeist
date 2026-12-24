@@ -15,8 +15,8 @@ export function pickSpecial(chance: number): SpecialHeist | null {
 }
 
 // What the Firewall changes on the hit after the next one. The player sees it one hit ahead.
-export type FirewallChange = 'reverse' | 'fast' | 'slow' | null;
-export function pickFirewallChange(): FirewallChange {
+export type PointerChange = 'reverse' | 'fast' | 'slow' | null;
+export function pickFirewallChange(): PointerChange {
   const roll = Math.random();
   return roll < 0.15 ? 'reverse' : roll < 0.25 ? 'fast' : roll < 0.35 ? 'slow' : null;
 }

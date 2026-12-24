@@ -68,7 +68,7 @@ import { WorldScene } from '../components/WorldScene';
 import type { Hit } from '../components/HitBurst';
 import VaultOpen, { getLootTier, VAULT_OPEN_MS } from '../components/VaultOpen';
 import { COLORS, mixColors } from '../theme';
-import { FirewallChange, pickFirewallChange, pickSpecial, SpecialHeist, pickTargetAngle, pickIsDiamond, pickBossTrick, pickJumpLead } from '../targetPicker';
+import { PointerChange, pickFirewallChange, pickSpecial, SpecialHeist, pickTargetAngle, pickIsDiamond, pickBossTrick, pickJumpLead } from '../targetPicker';
 import { BOSS_LIVES, JUMP_DELAY_MS, getBossPace, getBossPhase, getFakeAngles, getJumpAngle, getPhaseStart, getTrickChance } from '../bossFight';
 
 const { width, height } = Dimensions.get('window');
@@ -181,7 +181,7 @@ export default function GameScreen() {
   const [gamesSinceFirewall, setGamesSinceFirewall] = useState(0);
   const [isFirewallActive, setIsFirewallActive] = useState(false);
   const [special, setSpecial] = useState<SpecialHeist>('firewall');
-  const [firewallChange, setFirewallChange] = useState<FirewallChange>(null); // what the next hit changes
+  const [firewallChange, setFirewallChange] = useState<PointerChange>(null); // what the next hit changes
   
   const [overdriveHitsLeft, setOverdriveHitsLeft] = useState(0);
 
@@ -1392,10 +1392,13 @@ export default function GameScreen() {
   const bloodLevel = activeWorld.id === 'blood' && gameState !== 'START' ? Math.min(1, 0.12 + 0.11 * Math.log2(multiplier / startMultBonus)) : 1;
   const sceneColor = gameState === 'CASHED_OUT' ? COLORS.gold : modeColor;
 
-  const nextChange = isFirewallActive
-    ? firewallChange && { reverse: 'Reversing next', fast: 'Faster next', slow: 'Slower next' }[firewallChange]
-    : combo > 0 && (combo + 1) % 5 === 0 ? 'Reversing next' : isNewPlayer && gameState === 'PLAYING' ? getFirstHeistHint(combo) : null;
-  
+  // Armor takes the first tap without changing anything.
+  const pointerChange: PointerChange = isFirewallActive ? firewallChange
+    : combo > 0 && (combo + 1) % 5 === 0 && !(activeBoss && isTargetArmored) ? 'reverse' : null;
+  const nextChange = pointerChange
+    ? { reverse: 'Reversing next', fast: 'Faster next', slow: 'Slower next' }[pointerChange]
+    : isNewPlayer && gameState === 'PLAYING' ? getFirstHeistHint(combo) : null;
+
   const canTapVault = ['PLAYING', 'START', 'CASHED_OUT', 'TUTORIAL', 'MINE_TUTORIAL', 'BOSS_BATTLE'].includes(gameState);
 
   return (
@@ -1456,6 +1459,7 @@ export default function GameScreen() {
                 targetAngle={targetAngle}
                 zoneSize={activeZoneSize}
                 direction={direction}
+                nextChange={pointerChange}
                 riskInterval={riskInterval}
                 modeColor={modeColor}
                 gameState={gameState}

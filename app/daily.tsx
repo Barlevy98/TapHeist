@@ -175,6 +175,7 @@ export default function DailyScreen() {
                 zoneSize={target.zone}
                 isDiamondTarget={target.isDiamond}
                 direction={target.direction}
+                nextChange={vault.targets[hits + 1] && vault.targets[hits + 1].direction !== target.direction ? 'reverse' : null}
                 combo={hits}
                 riskInterval={DAILY_HITS}
                 modeColor={modeColor}
