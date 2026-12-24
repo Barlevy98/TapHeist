@@ -8,6 +8,7 @@ import { captureRef } from 'react-native-view-shot';
 import Animated from 'react-native-reanimated';
 import { Button } from '../components/Button';
 import type { Hit } from '../components/HitBurst';
+import { LeaderboardButton } from '../components/LeaderboardButton';
 import { Price } from '../components/Price';
 import { Card, Screen, TEXT } from '../components/Screen';
 import VaultOpen, { VAULT_OPEN_MS } from '../components/VaultOpen';
@@ -17,6 +18,7 @@ import {
   countHits, DAILY_HITS, DailyHistory, finishDailyRun, getDailyDate, getDailyNumber, getDailyPrize, getDailyScore, getDailyShareText,
   getDailyStreak, getDailyVault, loadDaily, Mark, saveDailyRun,
 } from '../dailyVault';
+import { LEADERBOARDS, syncGameCenter } from '../gameCenter';
 import { SKINS } from '../gamedata';
 import { APP_STORE_URL, formatNumber, hapticImpact, hapticNotification, isPerfectHit, STORAGE_KEYS, titleCase } from '../gameHelpers';
 import { playHit, playSound, setMusicLevel } from '../sound';
@@ -95,7 +97,7 @@ export default function DailyScreen() {
     setPhase(result);
     const saved = saving.current.then(() => finishDailyRun(day, marksRef.current));
     endTimer.current = setTimeout(() => {
-      saved.then(load).catch((e) => console.log('Daily Vault was not saved', e));
+      saved.then(load).then(syncGameCenter).catch((e) => console.log('Daily Vault was not saved', e));
     }, result === 'cracked' ? VAULT_OPEN_MS : MISS_SHOW_MS);
   };
 
@@ -227,6 +229,7 @@ export default function DailyScreen() {
               {prize.diamonds > 0 && <Price amount={prize.diamonds} currency="diamond" size={18} />}
             </View>
             <Button label="Share result" color={COLORS.gold} onPress={share} />
+            <LeaderboardButton label="Compare with others" leaderboardId={LEADERBOARDS.daily} />
             <Text style={[TEXT.body, { textAlign: 'center' }]}>A new vault opens at midnight</Text>
           </>
         )}

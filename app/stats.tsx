@@ -3,6 +3,7 @@ import { StyleSheet, Text, View, ScrollView } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { Button } from '../components/Button';
+import { LeaderboardButton } from '../components/LeaderboardButton';
 import { Price } from '../components/Price';
 import { Card, ProgressBar, Screen, TEXT } from '../components/Screen';
 import { STORAGE_KEYS, getHackerRank, getNextRankDetails, titleCase } from '../gameHelpers';
@@ -91,6 +92,7 @@ export default function StatsScreen() {
           ))}
         </View>
 
+        <LeaderboardButton label="Leaderboards" />
         <Button small outline label="Settings" color={COLORS.text} onPress={() => router.push('/settings')} />
       </ScrollView>
     </Screen>
