@@ -1,11 +1,14 @@
 import React, { useEffect, useState } from 'react';
-import { StyleSheet, Text, View, TouchableOpacity } from 'react-native';
+import { Dimensions, StyleSheet, Text, View, TouchableOpacity } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { useRouter } from 'expo-router';
 import { CORE_TUTORIAL_STEPS, formatNumber } from '../gameHelpers';
 import { SKINS } from '../gamedata';
 import { BOSS_PHASES, getBossPhase } from '../bossFight';
-import { FONT, isLightColor } from '../theme';
+import { COLORS, FONT } from '../theme';
+import { Button } from './Button';
+import { HomePanel, HomeTitle } from './HomeScreen';
+import { useCountUp } from './VaultOpen';
 
 export default function GameUI({
   gameState,
@@ -39,7 +42,9 @@ export default function GameUI({
   setRankUpModal,
   firewallWarning,
   activeBoss,
-  bossHitsLeft
+  bossHitsLeft,
+  isWinSkipped = false,
+  isCapturing = false
 }: any) {
   const router = useRouter();
 
@@ -53,65 +58,17 @@ export default function GameUI({
 
   const trophy = activeBoss && SKINS.find((s) => s.bossId === activeBoss.id);
 
-  // Light worlds need dark buttons
-  const isLightWorld = isLightColor(activeWorld.bg ?? '#050505');
-  const buttonBg = isLightWorld ? '#111111' : 'transparent';
-  const dynamicBorderWidth = isLightWorld ? 2 : 1;
-
-  const renderRunStats = () => (
-    <Text style={styles.runStatsText} numberOfLines={1}>
-      Run: {runMaxCombo} combo · x{formatNumber(multiplier)} peak · 💎 {runDiamondsEarned} this heist
-    </Text>
-  );
+  const isDiamondWorld = activeWorld.id === 'diamond_world';
+  const goHome = () => setGameState('START');
 
   return (
     <>
+      {gameState === 'START' && <HomeTitle background={activeWorld.bg ?? '#050505'} hackerRank={hackerRank} />}
+      {gameState === 'CASHED_OUT' && <Text style={styles.vaultOpenTitle}>VAULT OPEN</Text>}
+
       <View style={styles.uiContainer} pointerEvents="box-none">
         {gameState === 'START' && (
-          <View style={{ alignItems: 'center' }}>
-            <Text style={[styles.actionText, { color: activeWorld.textPrimary }]}>TAP TO HACK</Text>
-            
-            <Text style={[styles.rankText, isLightWorld && { color: '#1C1C1E' }]}>
-              RANK: {hackerRank}
-            </Text>
-
-            {isFirewallActive && (
-              <View style={styles.firewallAlert}>
-                <Text style={styles.firewallAlertText}>🔥 FIREWALL BREACH IMMINENT 🔥</Text>
-                <Text style={styles.firewallAlertSub}>Extreme difficulty. Diamonds guaranteed.</Text>
-              </View>
-            )}
-
-            {mainNextUnlock && !isFirewallActive && (
-              <Text style={styles.mainNextUnlockText}>
-                NEXT OBJECTIVE: {mainNextUnlock.name} ({mainNextUnlock.currency === 'diamond' ? '💎' : '$'}{formatNumber(mainNextUnlock.missing)} LEFT)
-              </Text>
-            )}
-
-            <View style={styles.menuRow}>
-              <TouchableOpacity onPress={() => router.push('../skills')} style={[styles.menuButton, { borderColor: '#00FFFF', backgroundColor: isLightWorld ? '#111' : 'rgba(0,255,255,0.1)', borderWidth: dynamicBorderWidth }]}>
-                <Text style={[styles.menuButtonText, { color: '#00FFFF' }]}>CYBER CORE</Text>
-              </TouchableOpacity>
-              
-              <TouchableOpacity onPress={() => router.push('../bosses')} style={[styles.menuButton, { borderColor: '#FF00FF', backgroundColor: isLightWorld ? '#111' : 'rgba(255,0,255,0.1)', borderWidth: dynamicBorderWidth }]}>
-                <Text style={[styles.menuButtonText, { color: '#FF00FF' }]}>MEGA VAULTS</Text>
-              </TouchableOpacity>
-              
-              <TouchableOpacity onPress={() => router.push('/shop')} style={[styles.menuButton, { borderColor: activeWorld.textSecondary, backgroundColor: buttonBg, borderWidth: dynamicBorderWidth }]}>
-                <Text style={styles.menuButtonText}>SHOP</Text>
-              </TouchableOpacity>
-              <TouchableOpacity onPress={() => router.push('/missions')} style={[styles.menuButton, { borderColor: activeWorld.textSecondary, backgroundColor: buttonBg, borderWidth: dynamicBorderWidth }]}>
-                <Text style={styles.menuButtonText}>MISSIONS</Text>
-                {missionBadge > 0 && <View style={styles.badge}><Text style={styles.badgeText}>{missionBadge}</Text></View>}
-              </TouchableOpacity>
-              <TouchableOpacity onPress={() => router.push('/stats' as any)} style={[styles.menuButton, { borderColor: activeWorld.textSecondary, backgroundColor: buttonBg, borderWidth: dynamicBorderWidth }]}>
-                <Text style={styles.menuButtonText}>STATS</Text>
-              </TouchableOpacity>
-              <TouchableOpacity onPress={() => router.push('/settings')} style={[styles.menuButton, { borderColor: activeWorld.textSecondary, backgroundColor: buttonBg, borderWidth: dynamicBorderWidth }]}>
-                <Text style={styles.menuButtonText}>SETTINGS</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
+          <HomePanel background={activeWorld.bg ?? '#050505'} nextUnlock={mainNextUnlock} missionBadge={missionBadge} onStart={startGame} />
         )}
 
         {gameState === 'FIREWALL_TUTORIAL' && (
@@ -139,31 +96,21 @@ export default function GameUI({
         )}
 
         {gameState === 'RISK' && (
-          <View style={styles.riskContainer} pointerEvents="box-none">
-            <Text style={styles.riskTitle}>RISK MODE</Text>
-            <Text style={styles.riskSubtitle}>System Paused</Text>
+          <View style={styles.panel}>
+            <Text style={[styles.riskTitle, { color: activeWorld.textPrimary }]}>Take it or risk it?</Text>
             {showRiskTutorial && (
-              <View style={styles.riskTutorialBox}>
-                <Text style={styles.riskTutorialText}>CASH OUT = keep run earnings. RISK IT = double multiplier but one miss ends the run.</Text>
-                <TouchableOpacity onPress={dismissRiskTutorial} style={styles.riskTutorialBtn}><Text style={styles.riskTutorialBtnText}>GOT IT</Text></TouchableOpacity>
-              </View>
+              <Text style={[styles.riskTutorialText, { color: activeWorld.textPrimary }]}>Cash out keeps your loot. Risk it doubles the multiplier, but a miss costs 75% of the loot.</Text>
             )}
-            
-            <TouchableOpacity onPress={handleCashOut} style={styles.cashOutButton}>
-              <Text style={styles.cashOutText} numberOfLines={1}>CASH OUT (${formatNumber(score)})</Text>
-            </TouchableOpacity>
-            <TouchableOpacity onPress={handleRiskIt} style={styles.riskItButton}>
-              <Text style={styles.riskItText} numberOfLines={1}>RISK IT (x{formatNumber(multiplier * 2)})</Text>
-            </TouchableOpacity>
+            <Button label={`CASH OUT $${formatNumber(score)}`} color={COLORS.target} onPress={handleCashOut} />
+            <Button label={`RISK IT x${formatNumber(multiplier * 2)}`} color={COLORS.danger} onPress={handleRiskIt} />
           </View>
         )}
 
         {gameState === 'REVIVE_OFFER' && (
-          <View style={styles.gameOverContainer}>
-            <Text style={[styles.gameOverText, { color: '#FFCC00' }]}>SYSTEM COMPROMISED</Text>
-            <Text style={styles.scrappedText}>Inject backdoor to resume hack?</Text>
-            <TouchableOpacity onPress={onRevive} style={[styles.retryButton, { backgroundColor: '#FFCC00', marginBottom: 12, paddingHorizontal: 30 }]}><Text style={[styles.retryButtonText, { color: '#000' }]}>WATCH AD TO REVIVE</Text></TouchableOpacity>
-            <TouchableOpacity onPress={processGameOver} style={styles.secondaryActionButton}><Text style={styles.secondaryActionText}>GIVE UP (Take 25%)</Text></TouchableOpacity>
+          <View style={styles.panel}>
+            <Text style={[styles.gameOverText, { color: activeWorld.textPrimary }]}>Caught!</Text>
+            <Button label="WATCH AD TO CONTINUE" color={COLORS.gold} onPress={onRevive} />
+            <Button label={`Give up, keep $${formatNumber(Math.floor(score * 0.25))}`} color={activeWorld.textPrimary} outline small onPress={processGameOver} />
           </View>
         )}
 
@@ -174,40 +121,41 @@ export default function GameUI({
             <Text style={[styles.finalScoreText, { color: activeBoss.themeColor }]} numberOfLines={1}>Secured 💎 {formatNumber(runDiamondsEarned)} to Vault</Text>
             <Text style={[styles.finalScoreText, { color: activeBoss.themeColor }]} numberOfLines={1}>Transferred ${formatNumber(score)} to Bank</Text>
             {trophy && <Text style={styles.scrappedText}>Trophy pointer {trophy.name} is in the shop</Text>}
-            <TouchableOpacity disabled={!bossWinReady} onPress={() => setGameState('START')} style={[styles.retryButton, { backgroundColor: activeBoss.themeColor, marginTop: 15, opacity: bossWinReady ? 1 : 0.4 }]}><Text style={[styles.retryButtonText, { color: '#000' }]}>RETURN TO MENU</Text></TouchableOpacity>
+<View style={{ width: '100%', paddingHorizontal: 28, marginTop: 10 }}><Button label="RETURN TO MENU" color={activeBoss.themeColor} disabled={!bossWinReady} onPress={goHome} /></View>
           </Animated.View>
         )}
 
         {gameState === 'CASHED_OUT' && (
-          <Animated.View style={[styles.gameOverContainer, successPulseStyle]}>
-            <Text style={styles.successText}>HACK SUCCESSFUL</Text>
-            {activeWorld.id === 'diamond_world' ? (
-              <Text style={[styles.finalScoreText, { color: activeWorld.textPrimary }]} numberOfLines={1}>Secured 💎 {formatNumber(runDiamondsEarned)} to Vault</Text>
+          <View style={styles.panel}>
+            <Loot amount={isDiamondWorld ? runDiamondsEarned : score} isDiamonds={isDiamondWorld} isSkipped={isWinSkipped} />
+            <Text style={styles.lootStats} numberOfLines={1}>
+              Combo {runMaxCombo}, multiplier x{formatNumber(multiplier)}{!isDiamondWorld && runDiamondsEarned > 0 ? `, ${formatNumber(runDiamondsEarned)} ${runDiamondsEarned === 1 ? 'diamond' : 'diamonds'}` : ''}
+            </Text>
+            {isCapturing ? (
+              <Text style={styles.shareLine}>TAP HEIST</Text>
             ) : (
-              <Text style={[styles.finalScoreText, { color: activeWorld.textPrimary }]} numberOfLines={1}>Transferred ${formatNumber(score)} to Bank</Text>
+              <>
+                <Button label="NEXT HEIST" color={COLORS.gold} onPress={startGame} />
+                <Button label="Share this heist" color="#FFFFFF" outline small onPress={handleShareResult} />
+                <LinkRow color="#FFFFFF" onShop={() => router.push('/shop')} onMenu={goHome} />
+              </>
             )}
-            {renderRunStats()}
-            <TouchableOpacity onPress={startGame} style={styles.retryButton}><Text style={styles.retryButtonText}>NEXT HEIST</Text></TouchableOpacity>
-            <TouchableOpacity onPress={handleShareResult} style={styles.shareButton}><Text style={styles.shareButtonText}>SHARE HEIST</Text></TouchableOpacity>
-            <TouchableOpacity onPress={() => router.push('/shop')} style={styles.secondaryActionButton}><Text style={styles.secondaryActionText}>GO TO SHOP</Text></TouchableOpacity>
-            <TouchableOpacity onPress={() => setGameState('START')} style={[styles.menuButton, { borderColor: activeWorld.textSecondary, width: 180, marginTop: 12 }]}><Text style={styles.menuButtonText}>MAIN MENU</Text></TouchableOpacity>
-          </Animated.View>
+          </View>
         )}
 
         {gameState === 'GAMEOVER' && (
-          <View style={styles.gameOverContainer}>
-            <Text style={styles.gameOverText}>SYSTEM LOCKED</Text>
-            {activeBoss ? (
-              <Text style={styles.scrappedText} numberOfLines={1}>{activeBoss.name}: phase {getBossPhase(activeBoss.targetHits, bossHitsLeft) + 1} of {BOSS_PHASES}, {bossHitsLeft} hits left</Text>
-            ) : activeWorld.id === 'diamond_world' ? (
-              <Text style={[styles.scrappedText, { color: '#00FFFF' }]} numberOfLines={1}>Kept 100% of mined gems: 💎 {formatNumber(runDiamondsEarned)}</Text>
-            ) : (
-              <Text style={styles.scrappedText} numberOfLines={1}>Scrapped 25% of earnings: +${formatNumber(consolationPrize)}</Text>
-            )}
-            {renderRunStats()}
-            <TouchableOpacity onPress={startGame} style={styles.retryButton}><Text style={styles.retryButtonText}>RETRY</Text></TouchableOpacity>
-            <TouchableOpacity onPress={() => router.push('/shop')} style={styles.secondaryActionButton}><Text style={styles.secondaryActionText}>GO TO SHOP</Text></TouchableOpacity>
-            <TouchableOpacity onPress={() => setGameState('START')} style={[styles.menuButton, { borderColor: activeWorld.textSecondary, width: 180, marginTop: 12 }]}><Text style={styles.menuButtonText}>MAIN MENU</Text></TouchableOpacity>
+          <View style={styles.panel}>
+            <Text style={[styles.gameOverText, { color: activeWorld.textPrimary }]}>{activeBoss ? 'Boss wins' : 'Vault locked'}</Text>
+            <Text style={[styles.endText, { color: activeWorld.textPrimary }]}>
+              {activeBoss
+                ? `${activeBoss.name}: phase ${getBossPhase(activeBoss.targetHits, bossHitsLeft) + 1} of ${BOSS_PHASES}, ${bossHitsLeft} hits left`
+                : isDiamondWorld
+                  ? `You keep all ${formatNumber(runDiamondsEarned)} diamonds`
+                  : `You keep $${formatNumber(consolationPrize)} of your loot`}
+            </Text>
+            <Text style={[styles.endText, { color: activeWorld.textPrimary, opacity: 0.75, marginTop: -8 }]}>Best combo {runMaxCombo}</Text>
+            <Button label="RETRY" color={COLORS.target} onPress={startGame} />
+            <LinkRow color={activeWorld.textPrimary} onShop={() => router.push('/shop')} onMenu={goHome} />
           </View>
         )}
       </View>
@@ -234,7 +182,7 @@ export default function GameUI({
         </View>
       )}
 
-      {rankUpModal && (
+      {rankUpModal && ['START', 'CASHED_OUT', 'GAMEOVER', 'BOSS_DEFEATED'].includes(gameState) && (
         <View style={styles.modalOverlay}>
           <View style={[styles.modalContent, { borderColor: '#00FF66', padding: 25 }]}>
             <Text style={[styles.modalTitle, { color: '#00FF66' }]}>RANK UP!</Text>
@@ -275,46 +223,48 @@ export default function GameUI({
   );
 }
 
+function Loot({ amount, isDiamonds, isSkipped }: { amount: number; isDiamonds: boolean; isSkipped: boolean }) {
+  const shown = useCountUp(amount, isSkipped);
+  return (
+    <Text style={[styles.lootText, isDiamonds && { color: COLORS.diamond }]} numberOfLines={1} adjustsFontSizeToFit>
+      {isDiamonds ? `${formatNumber(shown)} diamonds` : `$${formatNumber(shown)}`}
+    </Text>
+  );
+}
+
+function LinkRow({ color, onShop, onMenu }: { color: string; onShop: () => void; onMenu: () => void }) {
+  return (
+    <View style={styles.linkRow}>
+      <TouchableOpacity accessibilityRole="button" onPress={onShop} style={styles.link}><Text style={[styles.linkText, { color }]}>Shop</Text></TouchableOpacity>
+      <TouchableOpacity accessibilityRole="button" onPress={onMenu} style={styles.link}><Text style={[styles.linkText, { color }]}>Menu</Text></TouchableOpacity>
+    </View>
+  );
+}
+
+const isShortScreen = Dimensions.get('window').height < 720;
+
 const styles = StyleSheet.create({
-  uiContainer: { position: 'absolute', bottom: 50, alignItems: 'center', width: '100%', zIndex: 20 },
-  actionText: { fontSize: 24, fontFamily: FONT.semibold, letterSpacing: 2, marginBottom: 5 },
+  panel: { width: '100%', paddingHorizontal: 28, gap: isShortScreen ? 8 : 12 },
+  vaultOpenTitle: { position: 'absolute', top: 58, width: '100%', textAlign: 'center', color: '#FFFFFF', fontFamily: FONT.bold, fontSize: 38, letterSpacing: 1, zIndex: 5 },
+  lootText: { color: COLORS.gold, fontFamily: FONT.bold, fontSize: isShortScreen ? 38 : 56, textAlign: 'center', marginBottom: isShortScreen ? -8 : -12 },
+  lootStats: { color: '#F3F5F7', fontFamily: FONT.medium, fontSize: 16, textAlign: 'center', marginBottom: isShortScreen ? 0 : 6 },
+  shareLine: { color: '#FFFFFF', fontFamily: FONT.bold, fontSize: 34, textAlign: 'center', letterSpacing: 1, paddingVertical: 34 },
+  endText: { fontFamily: FONT.medium, fontSize: 16, textAlign: 'center' },
+  linkRow: { flexDirection: 'row', justifyContent: 'center', gap: 24 },
+  link: { minHeight: 44, minWidth: 80, alignItems: 'center', justifyContent: 'center' },
+  linkText: { fontFamily: FONT.semibold, fontSize: 16 },
+  uiContainer: { position: 'absolute', bottom: 24, alignItems: 'center', width: '100%', zIndex: 20 },
   
-  rankText: { color: '#00FF66', fontSize: 13, fontFamily: FONT.semibold, marginBottom: 15, letterSpacing: 1 },
-  firewallAlert: { backgroundColor: 'rgba(255,102,0,0.1)', borderWidth: 1, borderColor: '#FF6600', padding: 10, borderRadius: 12, marginBottom: 15, width: '85%', alignItems: 'center' },
-  firewallAlertText: { color: '#FF6600', fontFamily: FONT.bold, fontSize: 14 },
-  firewallAlertSub: { color: '#FFF', fontSize: 10, marginTop: 2 },
   
-  mainNextUnlockText: { color: '#FFCC00', fontSize: 11, fontFamily: FONT.semibold, marginBottom: 20, letterSpacing: 1, textTransform: 'uppercase' },
-  menuRow: { flexDirection: 'row', gap: 8, flexWrap: 'wrap', justifyContent: 'center', paddingHorizontal: 16 },
-  menuButton: { paddingVertical: 10, paddingHorizontal: 16, borderRadius: 20, alignItems: 'center', position: 'relative' },
-  menuButtonText: { color: '#FFCC00', fontFamily: FONT.semibold, fontSize: 13, letterSpacing: 1 },
-  badge: { position: 'absolute', top: -6, right: -6, backgroundColor: '#FF3B30', minWidth: 18, height: 18, borderRadius: 9, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
-  badgeText: { color: '#FFF', fontSize: 10, fontFamily: FONT.bold },
-  riskContainer: { alignItems: 'center', backgroundColor: 'rgba(5, 5, 5, 0.95)', padding: 25, borderRadius: 20, width: '90%', borderWidth: 1, borderColor: '#333' },
-  riskTitle: { fontSize: 30, color: '#FFCC00', fontFamily: FONT.bold, letterSpacing: 2 },
-  riskSubtitle: { fontSize: 14, color: '#FFF', marginBottom: 16, letterSpacing: 1 },
-  riskTutorialBox: { backgroundColor: 'rgba(255,204,0,0.1)', borderWidth: 1, borderColor: '#FFCC00', borderRadius: 12, padding: 14, marginBottom: 16, width: '100%' },
-  riskTutorialText: { color: '#FFF', fontSize: 12, textAlign: 'center', marginBottom: 10 },
-  riskTutorialBtn: { alignSelf: 'center', paddingVertical: 8, paddingHorizontal: 20, backgroundColor: '#FFCC00', borderRadius: 16 },
-  riskTutorialBtnText: { color: '#000', fontFamily: FONT.bold, fontSize: 12 },
+  riskTitle: { fontSize: 26, fontFamily: FONT.bold, textAlign: 'center' },
+  riskTutorialText: { fontSize: 15, lineHeight: 21, fontFamily: FONT.medium, textAlign: 'center' },
   
-  cashOutButton: { backgroundColor: '#00FF66', paddingVertical: 15, width: '100%', borderRadius: 30, alignItems: 'center', marginBottom: 15 },
-  cashOutText: { color: '#0A0A0A', fontSize: 14, fontFamily: FONT.bold },
-  riskItButton: { backgroundColor: 'transparent', borderWidth: 2, borderColor: '#FF3B30', paddingVertical: 15, width: '100%', borderRadius: 30, alignItems: 'center' },
-  riskItText: { color: '#FF3B30', fontSize: 14, fontFamily: FONT.bold },
   
   gameOverContainer: { alignItems: 'center', width: '100%' },
-  gameOverText: { fontSize: 26, color: '#FF3B30', fontFamily: FONT.bold, letterSpacing: 3, textAlign: 'center' },
+  gameOverText: { fontSize: 32, fontFamily: FONT.bold, textAlign: 'center' },
   successText: { fontSize: 26, color: '#00FF66', fontFamily: FONT.bold, letterSpacing: 2, textAlign: 'center' },
   scrappedText: { fontSize: 13, color: '#FFCC00', marginTop: 5, marginBottom: 8, fontFamily: FONT.semibold, textAlign: 'center' },
-  runStatsText: { color: '#AAA', fontSize: 11, marginBottom: 16, textAlign: 'center' },
   finalScoreText: { fontSize: 14, marginTop: 5, marginBottom: 8 },
-  retryButton: { backgroundColor: '#007AFF', paddingVertical: 15, borderRadius: 30, width: 180, alignItems: 'center' },
-  retryButtonText: { color: '#FFF', fontSize: 16, fontFamily: FONT.bold },
-  shareButton: { backgroundColor: '#FFCC00', paddingVertical: 12, borderRadius: 30, width: 180, alignItems: 'center', marginTop: 12 },
-  shareButtonText: { color: '#0A0A0A', fontSize: 15, fontFamily: FONT.bold },
-  secondaryActionButton: { backgroundColor: '#1A1A1A', borderWidth: 1, borderColor: '#444', paddingVertical: 12, borderRadius: 30, width: 180, alignItems: 'center', marginTop: 12 },
-  secondaryActionText: { color: '#FFF', fontFamily: FONT.semibold, fontSize: 15 },
   
   tutorialContainer: { alignItems: 'center', backgroundColor: 'rgba(0, 255, 255, 0.1)', padding: 20, borderRadius: 20, borderWidth: 2, borderColor: '#00FFFF', width: '85%' },
   tutorialTitle: { fontSize: 16, color: '#00FFFF', fontFamily: FONT.bold, marginBottom: 10, textAlign: 'center' },
@@ -335,7 +285,6 @@ const styles = StyleSheet.create({
   modalContent: { width: '80%', backgroundColor: '#111', borderWidth: 2, borderColor: '#FF3B30', padding: 25, borderRadius: 20, alignItems: 'center' },
   modalTitle: { fontSize: 24, color: '#FF3B30', fontFamily: FONT.bold, letterSpacing: 2, marginBottom: 10 },
   modalText: { color: '#FFF', fontSize: 16, textAlign: 'center', marginBottom: 5 },
-  modalSubText: { color: '#666', fontSize: 14, textAlign: 'center', marginBottom: 25, fontFamily: FONT.semibold },
   dangerButton: { backgroundColor: '#FF3B30', paddingVertical: 15, borderRadius: 30, width: '100%', alignItems: 'center' },
   dangerButtonText: { color: '#FFF', fontFamily: FONT.bold, fontSize: 15 },
 

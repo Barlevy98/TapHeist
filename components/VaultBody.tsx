@@ -20,7 +20,7 @@ export const arcPath = (center: number, r: number, from: number, to: number) => 
 };
 
 // Turned metal: many short arcs, each with its own brightness.
-function MetalRing({ center, r, width, theme }: { center: number; r: number; width: number; theme: VaultTheme }) {
+export function MetalRing({ center, r, width, theme }: { center: number; r: number; width: number; theme: VaultTheme }) {
   return (
     <>
       {Array.from({ length: 90 }, (_, i) => {
@@ -66,6 +66,16 @@ function Bolt({ index, locked, canvas, outer, theme }: { index: number; locked: 
   );
 }
 
+export function VaultBolts({ canvas, outer, theme, boltsLocked }: { canvas: number; outer: number; theme: VaultTheme; boltsLocked: number }) {
+  return (
+    <>
+      {Array.from({ length: BOLT_COUNT }, (_, i) => (
+        <Bolt key={i} index={i} locked={i < boltsLocked} canvas={canvas} outer={outer} theme={theme} />
+      ))}
+    </>
+  );
+}
+
 // Everything behind the target. Drawn again only when the theme or the bolts change.
 export const VaultBase = React.memo(function VaultBase({ canvas, circleSize, trackRadius, trackWidth, theme, boltsLocked }: {
   canvas: number; circleSize: number; trackRadius: number; trackWidth: number; theme: VaultTheme; boltsLocked: number;
@@ -74,9 +84,7 @@ export const VaultBase = React.memo(function VaultBase({ canvas, circleSize, tra
   return (
     <>
       <Glow canvas={canvas} color={theme.glow} />
-      {Array.from({ length: BOLT_COUNT }, (_, i) => (
-        <Bolt key={i} index={i} locked={i < boltsLocked} canvas={canvas} outer={outer} theme={theme} />
-      ))}
+      <VaultBolts canvas={canvas} outer={outer} theme={theme} boltsLocked={boltsLocked} />
       <Dial canvas={canvas} circleSize={circleSize} trackRadius={trackRadius} trackWidth={trackWidth} theme={theme} />
     </>
   );
@@ -96,7 +104,7 @@ const Glow = React.memo(function Glow({ canvas, color }: { canvas: number; color
   );
 });
 
-const Dial = React.memo(function Dial({ canvas, circleSize, trackRadius, trackWidth, theme }: {
+export const Dial = React.memo(function Dial({ canvas, circleSize, trackRadius, trackWidth, theme }: {
   canvas: number; circleSize: number; trackRadius: number; trackWidth: number; theme: VaultTheme;
 }) {
   const c = canvas / 2;
