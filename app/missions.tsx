@@ -8,6 +8,7 @@ import { Price } from '../components/Price';
 import { Card, ProgressBar, Screen, Tabs, TEXT } from '../components/Screen';
 import { MISSIONS, Mission, WEEKLY_MISSIONS, WeeklyMission } from '../gamedata';
 import { updateMaxBank, loadWeeklyMissionsData, STORAGE_KEYS, titleCase } from '../gameHelpers';
+import { playSound } from '../sound';
 import { COLORS } from '../theme';
 
 const TABS = [['core', 'Missions'], ['weekly', 'This week']] as const;
@@ -72,6 +73,7 @@ export default function MissionsScreen() {
   };
 
   const handleClaim = async (mission: Mission | WeeklyMission, isWeekly = false) => {
+    playSound('diamond');
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     
     if (isWeekly) {

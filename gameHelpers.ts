@@ -24,6 +24,8 @@ export const STORAGE_KEYS = {
   lastDailyClaim: 'last_daily_claim_date',
   dailyStreak: 'daily_streak_count',
   hapticsEnabled: 'settings_haptics_enabled',
+  soundEnabled: 'settings_sound_enabled',
+  musicEnabled: 'settings_music_enabled',
   inv_smart_shield: 'inv_smart_shield',
   inv_time_freeze: 'inv_time_freeze',
   inv_precision_focus: 'inv_precision_focus',

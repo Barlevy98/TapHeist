@@ -6,7 +6,8 @@ import * as Haptics from 'expo-haptics';
 import { RewardedAd, RewardedAdEventType, AdEventType, TestIds } from 'react-native-google-mobile-ads';
 
 import { retryAdLoads } from '../adRetry';
-import { loadAd } from '../ads';
+import { loadAd, showAd } from '../ads';
+import { playSound, resumeMusic } from '../sound';
 import { Button } from '../components/Button';
 import { PointerThumb } from '../components/Pointer';
 import { IconName } from '../components/Icon';
@@ -78,6 +79,7 @@ export default function ShopScreen() {
     );
 
     const unsubscribeClosed = rewardedAd.addAdEventListener(AdEventType.CLOSED, () => {
+      resumeMusic();
       setAdLoaded(false);
       setPendingRewardId(null);
       loadAd(rewardedAd);
@@ -146,6 +148,7 @@ export default function ShopScreen() {
     const left = (currency === 'cash' ? bank : diamonds) - price;
     if (left < 0) return false;
     if (currency === 'cash') setBank(left); else setDiamonds(left);
+    playSound('buy');
     await SecureStore.setItemAsync(currency === 'cash' ? 'vault_bank' : 'vault_diamonds', left.toString());
     return true;
   };
@@ -193,7 +196,7 @@ export default function ShopScreen() {
     if (adLoaded) {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
       setPendingRewardId(powerUpId);
-      rewardedAd.show();
+      showAd(rewardedAd).catch((e) => console.log('No ad', e));
     }
   };
 

@@ -30,11 +30,21 @@
       "permissions": [
         "INTERNET",
         "ACCESS_NETWORK_STATE"
+      ],
+      "blockedPermissions": [
+        "android.permission.RECORD_AUDIO"
       ]
     },
     "plugins": [
       "expo-router",
       "expo-secure-store",
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "Tap Heist only plays sounds. It never records and never uses the microphone.",
+          "recordAudioAndroid": false
+        }
+      ],
       [
         "react-native-google-mobile-ads",
         {
