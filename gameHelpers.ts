@@ -40,6 +40,8 @@ export const STORAGE_KEYS = {
   gamesSinceFirewall: 'stat_games_firewall',
 
   // --- V2.0 SKILLS & BOSSES ---
+  sessions: 'stat_sessions',
+  lastReviewAsk: 'last_review_ask',
   dailyRun: 'daily_vault_run',
   dailyHistory: 'daily_vault_history',
   playerSkills: 'vault_player_skills',
@@ -312,11 +314,13 @@ export function getNextUnlock(
   };
 }
 
-export const CORE_TUTORIAL_STEPS = [
-  { title: 'Crack the vault', text: 'Tap when your pointer hits the green zone. The bright middle pays more.' },
-  { title: 'Take it or risk it', text: 'Every 10 hits you choose: cash out and keep the loot, or risk it and double the multiplier.' },
-  { title: 'Do not miss', text: 'If you miss, the vault locks and you keep only 25% of the loot.' },
-];
+// Shown during the very first heist, instead of screens to read before it.
+export const PRACTICE_HITS = 10; // a miss costs nothing until the first risk choice
+export const GREEN_ONLY_HITS = 4;
+export function getFirstHeistHint(combo: number): string | null {
+  if (combo === 0) return 'Tap when the pointer is on green';
+  return combo < GREEN_ONLY_HITS ? 'The bright middle pays more' : null;
+}
 
 export const PRESTIGE_TIERS = [
   { cost: 1000000000, mult: 1024 },

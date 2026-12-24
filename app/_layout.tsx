@@ -5,11 +5,12 @@ import { ChakraPetch_500Medium, ChakraPetch_600SemiBold, ChakraPetch_700Bold } f
 import { useEffect } from 'react';
 import { prepareAds } from '../ads';
 import { prepareSound } from '../sound';
+import { countSession } from '../reviewPrompt';
 
 export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts({ ChakraPetch_500Medium, ChakraPetch_600SemiBold, ChakraPetch_700Bold });
 
-  useEffect(() => { prepareAds(); prepareSound(); }, []);
+  useEffect(() => { prepareAds(); prepareSound(); countSession().catch(() => {}); }, []);
 
   if (!fontsLoaded && !fontError) return null;
 
