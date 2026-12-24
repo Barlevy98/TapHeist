@@ -6,6 +6,7 @@ import { Stack, router } from 'expo-router';
 // Runs the real screens. Only native modules and the random target choice are replaced.
 let mockStore: Record<string, string> = {};
 let mockAngle = 0;
+let mockTricks = false;
 
 jest.mock('expo-secure-store', () => ({
   getItemAsync: async (key: string) => mockStore[key] ?? null,
@@ -31,7 +32,9 @@ jest.mock('react-native-google-mobile-ads', () => {
   };
 });
 // The pointer always reads 0 degrees here: a target at 0 is a hit, a target at 180 is a miss.
-jest.mock('../targetPicker', () => ({ pickTargetAngle: () => mockAngle, pickIsDiamond: () => false }));
+jest.mock('../targetPicker', () => ({
+  pickTargetAngle: () => mockAngle, pickIsDiamond: () => false,
+  pickBossTrick: (chance: number) => mockTricks && chance > 0, pickJumpLead: () => 180 }));
 
 import GameScreen from '../app/index';
 import BossesScreen from '../app/bosses';
@@ -44,6 +47,7 @@ const settle = async (ms = 40) => {
 
 const start = async (saved: Record<string, string> = {}) => {
   mockAngle = 0;
+  mockTricks = false;
   mockStore = {
     has_seen_tutorial: 'true', has_seen_core_tutorial: 'true', has_seen_risk_tutorial: 'true',
     has_seen_mine_tutorial: 'true',
@@ -112,6 +116,7 @@ describe('boss fights', () => {
     // 19 paid hits of 4 x 8 x 4, plus $250,000 x 8
     expect(mockStore.vault_bank).toBe(String(1000 + 19 * 128 + 2000000));
     expect(screen.getByText(`Transferred $${(19 * 128 + 2000000).toLocaleString()} to Bank`)).toBeTruthy();
+    await settle(1600);
     expect(screen.getByText('RANK UP!')).toBeTruthy();
     expect(mockStore.vault_diamonds).toBe('75'); // 50 for the boss, 25 for WHITE HAT
   });
@@ -131,13 +136,45 @@ describe('boss fights', () => {
     expect(screen.getByText('THE MAINFRAME HAS FALLEN')).toBeTruthy();
   });
 
-  it('offers power-ups, and RETRY restarts the same boss', async () => {
+  it('takes a life and the phase progress on a miss, and the fight on the third', async () => {
     await start(boss);
     expect(screen.getByText('ARSENAL')).toBeTruthy();
-    await missNext();
-    expect(screen.getByText(/THE MAINFRAME: 19 hits left/)).toBeTruthy();
+    for (let i = 0; i < 9; i++) await tap();
+    expect(screen.getByText('11 hits left')).toBeTruthy();
+    expect(screen.getByText('Phase 2 of 3')).toBeTruthy();
+    await missNext(); // one hit, then a miss: back to the start of phase 2
+    expect(screen.getByText('13 hits left')).toBeTruthy();
+    expect(screen.getByLabelText('2 lives left')).toBeTruthy();
+    await tap();
+    await tap();
+    expect(screen.getByText(/THE MAINFRAME: phase 2 of 3, 13 hits left/)).toBeTruthy();
+    mockAngle = 0;
     await press('RETRY');
-    expect(screen.getByText(/20 HITS LEFT/)).toBeTruthy();
+    expect(screen.getByText('20 hits left')).toBeTruthy();
+    expect(screen.getByLabelText('3 lives left')).toBeTruthy();
+  });
+
+  it('needs two hits on steel targets of The Mainframe', async () => {
+    await start(boss);
+    mockTricks = true;
+    for (let i = 0; i < 7; i++) await tap();
+    expect(screen.getByText('13 hits left')).toBeTruthy();
+    await tap();
+    expect(screen.getByText('13 hits left')).toBeTruthy();
+    await tap();
+    expect(screen.getByText('12 hits left')).toBeTruthy();
+  });
+
+  it('moves flashing targets of Quantum Core', async () => {
+    await start({ ...boss, pending_boss_battle: 'boss_quantum' });
+    mockTricks = true;
+    for (let i = 0; i < 11; i++) await tap();
+    mockAngle = 180;
+    await tap(); // the target now sits at 180, and the pointer stays at 0
+    expect(screen.getByText('23 hits left')).toBeTruthy();
+    await settle(500);
+    await tap(); // it jumped 180 degrees ahead of the pointer, so this is a miss
+    expect(screen.getByLabelText('2 lives left')).toBeTruthy();
   });
 });
 
@@ -177,7 +214,7 @@ describe('navigation', () => {
       await settle();
       await press('INITIATE HACK');
       expect(homeScreens()).toBe(1);
-      expect(screen.getByText(/20 HITS LEFT/)).toBeTruthy();
+      expect(screen.getByText('20 hits left')).toBeTruthy();
     }
   });
 

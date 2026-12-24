@@ -9,7 +9,7 @@ import Svg, { Circle, Defs, LinearGradient, Stop, Rect, Path, Polygon } from 're
 import { RewardedAd, RewardedAdEventType, AdEventType, TestIds } from 'react-native-google-mobile-ads';
 
 import { retryAdLoads } from '../adRetry';
-import { SKINS, WORLDS, POWER_UPS, Skin, World, PowerUp } from '../gamedata';
+import { BOSSES, SKINS, WORLDS, POWER_UPS, Skin, World, PowerUp } from '../gamedata';
 import { getNextUnlock, getPowerUpInventory, addPowerUp } from '../gameHelpers';
 
 const { width } = Dimensions.get('window');
@@ -31,6 +31,7 @@ export default function ShopScreen() {
   const [diamonds, setDiamonds] = useState(0);
   
   const [unlockedSkins, setUnlockedSkins] = useState<string[]>(['white']);
+  const [defeatedBosses, setDefeatedBosses] = useState<string[]>([]);
   const [equippedSkin, setEquippedSkin] = useState('white');
   
   const [unlockedWorlds, setUnlockedWorlds] = useState<string[]>(['darknet']);
@@ -120,6 +121,8 @@ export default function ShopScreen() {
 
       if (savedBank !== null) setBank(Number(savedBank));
       if (savedDiamonds !== null) setDiamonds(Number(savedDiamonds));
+      const savedDefeated = await SecureStore.getItemAsync('vault_defeated_bosses');
+      if (savedDefeated !== null) setDefeatedBosses(JSON.parse(savedDefeated));
       if (savedUnlockedSkins !== null) setUnlockedSkins(JSON.parse(savedUnlockedSkins));
       if (savedEquippedSkin !== null) setEquippedSkin(savedEquippedSkin);
       if (savedUnlockedWorlds !== null) setUnlockedWorlds(JSON.parse(savedUnlockedWorlds));
@@ -171,12 +174,19 @@ export default function ShopScreen() {
     setBuyQuantities(prev => ({ ...prev, [id]: max }));
   };
 
+  const ownsSkin = (skin: Skin) => unlockedSkins.includes(skin.id) || (!!skin.bossId && defeatedBosses.includes(skin.bossId));
+
   const handlePurchase = async (item: Skin | World | PowerUp, type: 'skin' | 'world' | 'powerup', qty: number = 1) => {
     const isSkin = type === 'skin';
     const isWorld = type === 'world';
     const isPowerUp = type === 'powerup';
     
-    if (isSkin && unlockedSkins.includes(item.id)) {
+    if (isSkin && !ownsSkin(item as Skin) && (item as Skin).bossId) {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      return;
+    }
+
+    if (isSkin && ownsSkin(item as Skin)) {
       setEquippedSkin(item.id);
       await SecureStore.setItemAsync('vault_equipped_skin', item.id);
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -247,6 +257,45 @@ export default function ShopScreen() {
     }
   };
 
+  const renderSkin = (skin: Skin) => {
+    const isUnlocked = ownsSkin(skin);
+    const trophyOf = BOSSES.find((b) => b.id === skin.bossId);
+    const isEquipped = equippedSkin === skin.id;
+    
+    return (
+      <TouchableOpacity key={skin.id} style={[styles.shopItem, isEquipped && { borderColor: skin.color, backgroundColor: 'rgba(255,255,255,0.05)' }]} onPress={() => handlePurchase(skin, 'skin')}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}>
+          <View style={[styles.colorPreviewContainer, { shadowColor: skin.color, shadowRadius: skin.glow / 2 }]}>
+            {skin.shape === 'gradient' && skin.primaryColor && skin.secondaryColor ? (
+              <Svg width="20" height="20">
+                <Defs>
+                  <LinearGradient id={`grad-${skin.id}`} x1="0%" y1="0%" x2="100%" y2="100%">
+                    <Stop offset="0%" stopColor={skin.primaryColor} stopOpacity="1" />
+                    <Stop offset="100%" stopColor={skin.secondaryColor} stopOpacity="1" />
+                  </LinearGradient>
+                </Defs>
+                <Circle cx="10" cy="10" r="10" fill={`url(#grad-${skin.id})`} />
+              </Svg>
+            ) : (
+              <View style={{ width: 20, height: 20, borderRadius: 10, backgroundColor: skin.color }} />
+            )}
+          </View>
+          <View style={{ flex: 1, paddingRight: 10 }}>
+            <Text style={styles.itemName} numberOfLines={1} adjustsFontSizeToFit>{skin.name}</Text>
+            <Text style={styles.itemSpecs}>{trophyOf ? `Prize for beating ${trophyOf.name}` : `Glow: ${skin.glow} | Width: ${skin.width}`}</Text>
+          </View>
+        </View>
+        <View style={{ alignItems: 'flex-end', minWidth: 60 }}>
+          {isEquipped ? <Text style={[styles.itemStatus, { color: skin.color }]}>EQUIPPED</Text> : 
+           isUnlocked ? <Text style={[styles.itemStatus, { color: '#FFF' }]}>EQUIP</Text> : 
+           trophyOf ? <Text style={[styles.itemStatus, { color: '#888' }]}>LOCKED</Text> :
+           skin.currency === 'diamond' ? <Text style={[styles.itemStatus, { color: '#00FFFF' }]}>💎 {skin.price.toLocaleString()}</Text> :
+           <Text style={[styles.itemStatus, { color: '#00FF66' }]}>${skin.price.toLocaleString()}</Text>}
+        </View>
+      </TouchableOpacity>
+    );
+  };
+
   return (
     <SafeAreaView style={styles.safeArea}>
       <View style={styles.container}>
@@ -283,79 +332,15 @@ export default function ShopScreen() {
           
           {activeTab === 'skins' && (
             <>
-              {SKINS.filter(s => s.currency === 'cash').map((skin) => {
-                const isUnlocked = unlockedSkins.includes(skin.id);
-                const isEquipped = equippedSkin === skin.id;
-                
-                return (
-                  <TouchableOpacity key={skin.id} style={[styles.shopItem, isEquipped && { borderColor: skin.color, backgroundColor: 'rgba(255,255,255,0.05)' }]} onPress={() => handlePurchase(skin, 'skin')}>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}>
-                      <View style={[styles.colorPreviewContainer, { shadowColor: skin.color, shadowRadius: skin.glow / 2 }]}>
-                        {skin.shape === 'gradient' && skin.primaryColor && skin.secondaryColor ? (
-                          <Svg width="20" height="20">
-                            <Defs>
-                              <LinearGradient id={`grad-${skin.id}`} x1="0%" y1="0%" x2="100%" y2="100%">
-                                <Stop offset="0%" stopColor={skin.primaryColor} stopOpacity="1" />
-                                <Stop offset="100%" stopColor={skin.secondaryColor} stopOpacity="1" />
-                              </LinearGradient>
-                            </Defs>
-                            <Circle cx="10" cy="10" r="10" fill={`url(#grad-${skin.id})`} />
-                          </Svg>
-                        ) : (
-                          <View style={{ width: 20, height: 20, borderRadius: 10, backgroundColor: skin.color }} />
-                        )}
-                      </View>
-                      <View style={{ flex: 1, paddingRight: 10 }}>
-                        <Text style={styles.itemName} numberOfLines={1} adjustsFontSizeToFit>{skin.name}</Text>
-                        <Text style={styles.itemSpecs}>Glow: {skin.glow} | Width: {skin.width}</Text>
-                      </View>
-                    </View>
-                    <View style={{ alignItems: 'flex-end', minWidth: 60 }}>
-                      {isEquipped ? <Text style={[styles.itemStatus, { color: skin.color }]}>EQUIPPED</Text> : 
-                       isUnlocked ? <Text style={[styles.itemStatus, { color: '#FFF' }]}>EQUIP</Text> : 
-                       <Text style={[styles.itemStatus, { color: '#00FF66' }]}>${skin.price.toLocaleString()}</Text>}
-                    </View>
-                  </TouchableOpacity>
-                );
-              })}
+              {SKINS.filter(s => s.currency === 'cash' && !s.bossId).map(renderSkin)}
 
               <Text style={styles.categoryDivider}>--- PREMIUM POINTERS ---</Text>
 
-              {SKINS.filter(s => s.currency === 'diamond').map((skin) => {
-                const isUnlocked = unlockedSkins.includes(skin.id);
-                const isEquipped = equippedSkin === skin.id;
-                
-                return (
-                  <TouchableOpacity key={skin.id} style={[styles.shopItem, isEquipped && { borderColor: skin.color, backgroundColor: 'rgba(255,255,255,0.05)' }]} onPress={() => handlePurchase(skin, 'skin')}>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}>
-                      <View style={[styles.colorPreviewContainer, { shadowColor: skin.color, shadowRadius: skin.glow / 2 }]}>
-                        {skin.shape === 'gradient' && skin.primaryColor && skin.secondaryColor ? (
-                          <Svg width="20" height="20">
-                            <Defs>
-                              <LinearGradient id={`grad-${skin.id}`} x1="0%" y1="0%" x2="100%" y2="100%">
-                                <Stop offset="0%" stopColor={skin.primaryColor} stopOpacity="1" />
-                                <Stop offset="100%" stopColor={skin.secondaryColor} stopOpacity="1" />
-                              </LinearGradient>
-                            </Defs>
-                            <Circle cx="10" cy="10" r="10" fill={`url(#grad-${skin.id})`} />
-                          </Svg>
-                        ) : (
-                          <View style={{ width: 20, height: 20, borderRadius: 10, backgroundColor: skin.color }} />
-                        )}
-                      </View>
-                      <View style={{ flex: 1, paddingRight: 10 }}>
-                        <Text style={styles.itemName} numberOfLines={1} adjustsFontSizeToFit>{skin.name}</Text>
-                        <Text style={styles.itemSpecs}>Glow: {skin.glow} | Width: {skin.width}</Text>
-                      </View>
-                    </View>
-                    <View style={{ alignItems: 'flex-end', minWidth: 60 }}>
-                      {isEquipped ? <Text style={[styles.itemStatus, { color: skin.color }]}>EQUIPPED</Text> : 
-                       isUnlocked ? <Text style={[styles.itemStatus, { color: '#FFF' }]}>EQUIP</Text> : 
-                       <Text style={[styles.itemStatus, { color: '#00FFFF' }]}>💎 {skin.price.toLocaleString()}</Text>}
-                    </View>
-                  </TouchableOpacity>
-                );
-              })}
+              {SKINS.filter(s => s.currency === 'diamond' && !s.bossId).map(renderSkin)}
+
+              <Text style={styles.categoryDivider}>--- BOSS TROPHIES ---</Text>
+
+              {SKINS.filter(s => s.bossId).map(renderSkin)}
             </>
           )}
 

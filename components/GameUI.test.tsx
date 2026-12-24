@@ -2,6 +2,7 @@ import React from 'react';
 import { render } from '@testing-library/react-native';
 import GameUI from './GameUI';
 
+jest.mock('react-native-reanimated', () => require('react-native-reanimated/mock'));
 jest.mock('expo-router', () => ({
   useRouter: () => ({ push: jest.fn(), replace: jest.fn() }),
 }));

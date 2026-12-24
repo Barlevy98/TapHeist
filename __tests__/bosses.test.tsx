@@ -17,6 +17,8 @@ jest.mock('expo-secure-store', () => ({
   setItemAsync: jest.fn(),
 }));
 
+jest.mock('react-native-reanimated', () => require('react-native-reanimated/mock'));
+
 jest.mock('expo-haptics', () => ({
   impactAsync: jest.fn(),
   notificationAsync: jest.fn(),
@@ -31,10 +33,9 @@ jest.mock('../gamedata', () => ({
       unlockCost: 0, 
       unlockCurrency: 'cash',
       targetHits: 10, 
-      speedModifier: 1,
       rewardCash: 10000,
       rewardDiamonds: 10,
-      themeColor: '#F00' 
+      themeColor: '#FF0000' 
     },
     { 
       id: 'boss_2', 
@@ -42,10 +43,9 @@ jest.mock('../gamedata', () => ({
       unlockCost: 0, 
       unlockCurrency: 'cash',
       targetHits: 20, 
-      speedModifier: 1.2,
       rewardCash: 20000,
       rewardDiamonds: 20,
-      themeColor: '#0F0' 
+      themeColor: '#00FF00' 
     },
   ],
 }));

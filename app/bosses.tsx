@@ -6,6 +6,9 @@ import * as SecureStore from 'expo-secure-store';
 import * as Haptics from 'expo-haptics';
 
 import { BOSSES, Boss } from '../gamedata';
+import { BossFace } from '../components/BossFace';
+import { BOSS_LIVES } from '../bossFight';
+import { FONT, mixColors } from '../theme';
 import { STORAGE_KEYS, formatNumber, getBossReward } from '../gameHelpers';
 
 export default function BossesScreen() {
@@ -98,6 +101,7 @@ export default function BossesScreen() {
             if (!isAvailableToUnlock) {
               return (
                 <View key={boss.id} style={[styles.bossCard, styles.lockedCard]}>
+                  <BossFace bossId={boss.id} color="#2A2A30" size={110} />
                   <Text style={styles.classifiedText}>CLASSIFIED THREAT</Text>
                   <Text style={styles.lockedDesc}>Requires elimination of previous target.</Text>
                 </View>
@@ -108,13 +112,16 @@ export default function BossesScreen() {
               <View key={boss.id} style={[styles.bossCard, { borderColor: isDefeated ? '#00FF66' : boss.themeColor }]}>
                 {isDefeated && <View style={styles.eliminatedBadge}><Text style={styles.eliminatedText}>ELIMINATED</Text></View>}
 
+                <View style={[styles.portrait, { backgroundColor: mixColors('#0A0A0C', boss.themeColor, 0.14) }]}>
+                  <BossFace bossId={boss.id} color={boss.themeColor} size={130} />
+                </View>
                 <Text style={[styles.bossName, { color: boss.themeColor }]}>{boss.name}</Text>
-                <Text style={styles.threatLevel}>THREAT LEVEL: {'🔥'.repeat(Math.ceil(boss.targetHits / 15))}</Text>
                 <Text style={styles.bossDesc}>{boss.desc}</Text>
 
                 <View style={styles.statsRow}>
-                  <Text style={styles.statText}>HITS: {boss.targetHits}</Text>
-                  <Text style={styles.statText}>BASE SPEED: {boss.speedModifier}x</Text>
+                  <Text style={styles.statText}>{boss.targetHits} hits</Text>
+                  <Text style={styles.statText}>3 phases</Text>
+                  <Text style={styles.statText}>{BOSS_LIVES} lives</Text>
                 </View>
 
                 <View style={[styles.rewardsBox, { borderColor: isDefeated ? '#444' : '#00FF66' }]}>
@@ -169,43 +176,43 @@ const styles = StyleSheet.create({
   container: { flex: 1, paddingTop: 20 },
   header: { paddingHorizontal: 30, marginBottom: 10 },
   bankContainer: { alignItems: 'flex-start' },
-  bankLabel: { color: '#666', fontSize: 14, fontWeight: 'bold', letterSpacing: 2 },
-  bankText: { color: '#00FF66', fontSize: 24, fontWeight: '900' },
-  diamondText: { color: '#00FFFF', fontSize: 18, fontWeight: 'bold', marginTop: 5 },
-  screenTitle: { fontSize: 32, color: '#FF3B30', fontWeight: '900', letterSpacing: 2, textAlign: 'center' },
+  bankLabel: { color: '#666', fontSize: 14, fontFamily: FONT.semibold, letterSpacing: 2 },
+  bankText: { color: '#00FF66', fontSize: 24, fontFamily: FONT.bold },
+  diamondText: { color: '#00FFFF', fontSize: 18, fontFamily: FONT.semibold, marginTop: 5 },
+  screenTitle: { fontSize: 32, color: '#FF3B30', fontFamily: FONT.bold, letterSpacing: 2, textAlign: 'center' },
   subtitle: { color: '#AAA', fontSize: 12, textAlign: 'center', marginBottom: 20, letterSpacing: 1 },
 
   bossCard: { width: '90%', backgroundColor: '#111', borderWidth: 2, padding: 20, borderRadius: 15, marginBottom: 20, position: 'relative', overflow: 'hidden' },
   lockedCard: { borderColor: '#333', backgroundColor: '#0A0A0A', opacity: 0.7, paddingVertical: 40, alignItems: 'center' },
-  classifiedText: { color: '#FF3B30', fontSize: 22, fontWeight: '900', letterSpacing: 4, marginBottom: 10 },
-  lockedDesc: { color: '#666', fontSize: 12, fontWeight: 'bold', letterSpacing: 1 },
+  classifiedText: { color: '#FF3B30', fontSize: 22, fontFamily: FONT.bold, letterSpacing: 4, marginBottom: 10 },
+  lockedDesc: { color: '#666', fontSize: 12, fontFamily: FONT.semibold, letterSpacing: 1 },
 
   eliminatedBadge: { position: 'absolute', top: 15, right: -30, backgroundColor: '#00FF66', paddingVertical: 5, paddingHorizontal: 30, transform: [{ rotate: '45deg' }], zIndex: 10 },
-  eliminatedText: { color: '#000', fontWeight: '900', fontSize: 10, letterSpacing: 2 },
+  eliminatedText: { color: '#000', fontFamily: FONT.bold, fontSize: 10, letterSpacing: 2 },
 
-  bossName: { fontSize: 24, fontWeight: '900', letterSpacing: 2, marginBottom: 2 },
-  threatLevel: { fontSize: 12, color: '#FFF', marginBottom: 10, letterSpacing: 1 },
-  bossDesc: { color: '#AAA', fontSize: 13, marginBottom: 15, lineHeight: 18 },
+  bossName: { fontSize: 24, fontFamily: FONT.bold, letterSpacing: 2, marginBottom: 2 },
+  portrait: { alignItems: 'center', paddingVertical: 14, marginHorizontal: -20, marginTop: -20, marginBottom: 16 },
+  bossDesc: { color: '#AAA', fontSize: 13, marginBottom: 15, lineHeight: 18, fontFamily: FONT.medium },
 
   statsRow: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 15, backgroundColor: 'rgba(255,255,255,0.05)', padding: 10, borderRadius: 8 },
-  statText: { color: '#FFF', fontSize: 11, fontWeight: 'bold', letterSpacing: 1 },
+  statText: { color: '#FFF', fontSize: 11, fontFamily: FONT.semibold, letterSpacing: 1 },
 
   rewardsBox: { backgroundColor: 'rgba(0, 255, 102, 0.05)', borderWidth: 1, padding: 10, borderRadius: 8, alignItems: 'center', marginBottom: 20 },
-  rewardsLabel: { fontSize: 10, fontWeight: 'bold', letterSpacing: 1, marginBottom: 5 },
-  rewardValue: { fontSize: 16, fontWeight: '900' },
+  rewardsLabel: { fontSize: 10, fontFamily: FONT.semibold, letterSpacing: 1, marginBottom: 5 },
+  rewardValue: { fontSize: 16, fontFamily: FONT.bold },
 
   actionButton: { paddingVertical: 15, borderRadius: 30, alignItems: 'center' },
-  actionButtonText: { color: '#000', fontWeight: '900', fontSize: 16, letterSpacing: 1 },
+  actionButtonText: { color: '#000', fontFamily: FONT.bold, fontSize: 16, letterSpacing: 1 },
 
   footer: { position: 'absolute', bottom: 30, width: '100%', alignItems: 'center', zIndex: 10 },
   closeButton: { backgroundColor: '#FFF', paddingVertical: 15, width: '90%', borderRadius: 30, alignItems: 'center' },
-  closeButtonText: { color: '#0A0A0A', fontWeight: '900', fontSize: 16, letterSpacing: 1 },
+  closeButtonText: { color: '#0A0A0A', fontFamily: FONT.bold, fontSize: 16, letterSpacing: 1 },
 
   modalOverlay: { position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, backgroundColor: 'rgba(0,0,0,0.85)', justifyContent: 'center', alignItems: 'center', zIndex: 100 },
   modalContent: { width: '80%', backgroundColor: '#111', borderWidth: 2, borderColor: '#FF3B30', padding: 25, borderRadius: 20, alignItems: 'center' },
-  modalTitle: { fontSize: 24, color: '#FF3B30', fontWeight: '900', letterSpacing: 2, marginBottom: 10 },
+  modalTitle: { fontSize: 24, color: '#FF3B30', fontFamily: FONT.bold, letterSpacing: 2, marginBottom: 10 },
   modalText: { color: '#FFF', fontSize: 16, textAlign: 'center', marginBottom: 5 },
-  modalSubText: { color: '#666', fontSize: 14, textAlign: 'center', marginBottom: 25, fontWeight: 'bold' },
+  modalSubText: { color: '#666', fontSize: 14, textAlign: 'center', marginBottom: 25, fontFamily: FONT.semibold },
   modalButton: { backgroundColor: '#FF3B30', paddingVertical: 12, paddingHorizontal: 30, borderRadius: 30 },
-  modalButtonText: { color: '#FFF', fontWeight: '900', fontSize: 14 },
+  modalButtonText: { color: '#FFF', fontFamily: FONT.bold, fontSize: 14 },
 });

@@ -9,6 +9,7 @@ export interface Skin {
   shape: 'standard' | 'spiked' | 'lightning' | 'gradient' | 'binary' | 'chain';
   primaryColor?: string;
   secondaryColor?: string;
+  bossId?: string; // a trophy: earned by beating this boss, never sold
 }
 
 export interface World {
@@ -76,8 +77,12 @@ export interface Boss {
   unlockCost: number;
   unlockCurrency: 'cash' | 'diamond';
   targetHits: number; 
-  speedModifier: number; 
-  scrambleChance: number; 
+  startDuration: number; // ms per turn on the first hit
+  endDuration: number; // ms per turn on the last hit
+  endZone: number; // target size on the last hit, as a part of the full size
+  trick: 'armor' | 'jump' | 'fakes';
+  trickChance: number;
+  trickTip: string;
   rewardCash: number;
   rewardDiamonds: number;
   themeColor: string;
@@ -118,6 +123,11 @@ export const SKINS: Skin[] = [
   { id: 'astral_forged', name: 'ASTRAL FORGE', currency: 'diamond', price: 12000, color: '#00FFFF', glow: 45, width: 12, shape: 'lightning' },
   { id: 'omega_core', name: 'OMEGA CORE', currency: 'diamond', price: 25000, color: '#FF00FF', glow: 60, width: 14, shape: 'binary' },
   { id: 'god_mode', name: 'GOD MODE', currency: 'diamond', price: 50000, color: '#FFFFFF', glow: 100, width: 18, shape: 'gradient', primaryColor: '#FFFFFF', secondaryColor: '#FFD700' },
+
+  // --- BOSS TROPHIES ---
+  { id: 'trophy_mainframe', name: 'RED EYE', currency: 'cash', price: 0, color: '#FF3B30', glow: 25, width: 9, shape: 'gradient', primaryColor: '#FFFFFF', secondaryColor: '#FF3B30', bossId: 'boss_mainframe' },
+  { id: 'trophy_quantum', name: 'QUANTUM ARC', currency: 'cash', price: 0, color: '#00FFFF', glow: 30, width: 9, shape: 'lightning', bossId: 'boss_quantum' },
+  { id: 'trophy_overlord', name: 'OVERLORD FANG', currency: 'cash', price: 0, color: '#FF00FF', glow: 35, width: 10, shape: 'spiked', bossId: 'boss_ai_overlord' },
 ];
 
 export const WORLDS: World[] = [
@@ -143,12 +153,16 @@ export const BOSSES: Boss[] = [
   {
     id: 'boss_mainframe',
     name: 'THE MAINFRAME',
-    desc: 'An outdated but heavily armored central server. Survive 20 hits to crack it.',
+    desc: 'An old server behind heavy armor. Steel targets need two hits.',
     unlockCost: 50000,
     unlockCurrency: 'cash',
     targetHits: 20,
-    speedModifier: 0.85, 
-    scrambleChance: 0.15,
+    startDuration: 1900,
+    endDuration: 1200,
+    endZone: 0.62,
+    trick: 'armor',
+    trickChance: 0.35,
+    trickTip: 'Steel targets need two hits',
     rewardCash: 250000,
     rewardDiamonds: 50,
     themeColor: '#FF3B30' 
@@ -156,12 +170,16 @@ export const BOSSES: Boss[] = [
   {
     id: 'boss_quantum',
     name: 'QUANTUM CORE',
-    desc: 'A volatile experimental server. Highly erratic routing behavior.',
+    desc: 'An unstable core. Its targets flash, then jump somewhere else.',
     unlockCost: 200,
     unlockCurrency: 'diamond',
     targetHits: 35,
-    speedModifier: 0.65, 
-    scrambleChance: 0.40, 
+    startDuration: 1700,
+    endDuration: 1060,
+    endZone: 0.58,
+    trick: 'jump',
+    trickChance: 0.45,
+    trickTip: 'Flashing targets can jump',
     rewardCash: 1000000,
     rewardDiamonds: 300,
     themeColor: '#00FFFF' 
@@ -169,12 +187,16 @@ export const BOSSES: Boss[] = [
   {
     id: 'boss_ai_overlord',
     name: 'A.I. OVERLORD',
-    desc: 'The ultimate security measure. One mistake and you are out.',
+    desc: 'It learns. Fake targets appear where you just hit.',
     unlockCost: 2500000,
     unlockCurrency: 'cash',
     targetHits: 50,
-    speedModifier: 0.50, 
-    scrambleChance: 0.60, 
+    startDuration: 1500,
+    endDuration: 920,
+    endZone: 0.54,
+    trick: 'fakes',
+    trickChance: 0.6,
+    trickTip: 'Hollow targets are fake',
     rewardCash: 10000000,
     rewardDiamonds: 1000,
     themeColor: '#FF00FF' 
