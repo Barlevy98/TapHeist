@@ -300,6 +300,29 @@ describe('first heist', () => {
   });
 });
 
+describe('bank half', () => {
+  it('puts half in the bank once, keeps the multiplier, and survives a miss', async () => {
+    await start({ vault_bank: '0', stat_total_heists: '2500' });
+    await tap();
+    for (let i = 0; i < 10; i++) await tap();
+    expect(screen.queryByText(/^Bank/)).toBeNull(); // not at the first choice
+    await press(/RISK IT/);
+    for (let i = 0; i < 10; i++) await tap();
+    const button = screen.getByText(/^Bank .* and stay at x2$/);
+    await act(async () => { fireEvent.press(button); fireEvent.press(button); });
+    await settle();
+    const half = Number(mockStore.vault_bank);
+    expect(half).toBe(375); // of 10 hits at $25 and 10 at $50
+    expect(screen.getByText('x2')).toBeTruthy();
+    await missNext();
+    await press(/Give up/);
+    const kept = Number(mockStore.vault_bank);
+    expect(kept).toBeGreaterThan(half);
+    expect(screen.getByText(`You keep $${kept.toLocaleString()} of your loot`)).toBeTruthy();
+    expect(mockStore.stat_best_run_cash).toBe(String(kept));
+  });
+});
+
 describe('change cue', () => {
   it('is on the ring one hit before the pointer reverses, and gone after it', async () => {
     await start();
