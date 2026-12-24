@@ -122,7 +122,7 @@ export default function GameHeader({
 
       {/* Warnings & Notifications (Combo moved to VaultRing) */}
       {(gameState === 'PLAYING' || gameState === 'BOSS_BATTLE') && (isDirectionWarning || nearMissText) && (
-        <View style={styles.notificationsContainer}>
+        <View style={[styles.notificationsContainer, gameState === 'BOSS_BATTLE' && { top: 180 }]}>
           {isDirectionWarning && <Text style={styles.warningText}>⚠️ FLIP IMMINENT ⚠️</Text>}
           {nearMissText && <Text style={styles.nearMissText}>{nearMissText}</Text>}
         </View>

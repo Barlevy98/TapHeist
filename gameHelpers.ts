@@ -1,6 +1,6 @@
 import * as SecureStore from 'expo-secure-store';
 import * as Haptics from 'expo-haptics';
-import { MISSIONS, Mission, SKINS, WORLDS, Skin, World, WEEKLY_MISSIONS, SKILLS } from './gamedata';
+import { Boss, MISSIONS, Mission, SKINS, WORLDS, Skin, World, WEEKLY_MISSIONS, SKILLS } from './gamedata';
 
 export const STORAGE_KEYS = {
   bank: 'vault_bank',
@@ -19,6 +19,7 @@ export const STORAGE_KEYS = {
   diamondTutorial: 'has_seen_tutorial',
   coreTutorial: 'has_seen_core_tutorial',
   riskTutorial: 'has_seen_risk_tutorial',
+  mineTutorial: 'has_seen_mine_tutorial',
   firewallTutorial: 'has_seen_firewall_tutorial',
   lastDailyClaim: 'last_daily_claim_date',
   dailyStreak: 'daily_streak_count',
@@ -472,4 +473,30 @@ export async function getSkillBonus(skillId: string): Promise<number> {
 
   const levelDef = skillDef.levels.find(l => l.level === currentLevel);
   return levelDef ? levelDef.value : 0;
+}
+
+// --- BOSS REWARDS ---
+export const BOSS_REPLAY_FRACTION = 0.2;
+
+export function getBossReward(boss: Pick<Boss, 'rewardCash' | 'rewardDiamonds'>, isReplay: boolean) {
+  const fraction = isReplay ? BOSS_REPLAY_FRACTION : 1;
+  return {
+    cash: Math.floor(boss.rewardCash * fraction),
+    diamonds: Math.floor(boss.rewardDiamonds * fraction),
+  };
+}
+
+// --- MINES ---
+export const MINE_COMBO_LOSS = 10;
+export const MINE_CASH_PENALTY_FRACTION = 0.15;
+
+// A mine costs cash, combo and half the multiplier, so hitting one is never worth it.
+export function applyMineHit(score: number, combo: number, multiplier: number, minMultiplier: number) {
+  const penalty = Math.floor(score * MINE_CASH_PENALTY_FRACTION);
+  return {
+    penalty,
+    score: score - penalty,
+    combo: Math.max(0, combo - MINE_COMBO_LOSS),
+    multiplier: Math.max(minMultiplier, Math.floor(multiplier / 2)),
+  };
 }

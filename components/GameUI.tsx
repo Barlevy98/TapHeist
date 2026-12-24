@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { StyleSheet, Text, View, TouchableOpacity } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { useRouter } from 'expo-router';
@@ -35,9 +35,18 @@ export default function GameUI({
   rankUpModal,
   setRankUpModal,
   firewallWarning,
-  activeBoss
+  activeBoss,
+  bossHitsLeft
 }: any) {
   const router = useRouter();
+
+  // The win button appears where the player is tapping, so it stays off for a second.
+  const [bossWinReady, setBossWinReady] = useState(false);
+  useEffect(() => {
+    if (gameState !== 'BOSS_DEFEATED') return;
+    const timer = setTimeout(() => setBossWinReady(true), 1000);
+    return () => { clearTimeout(timer); setBossWinReady(false); };
+  }, [gameState]);
 
   // בדיקה אם אנחנו בסקין בהיר כדי למלא את הכפתורים בצבע כהה
   const isLightWorld = activeWorld.id === 'white' || activeWorld.bg === '#FFFFFF' || activeWorld.bg === '#FFF';
@@ -116,6 +125,14 @@ export default function GameUI({
           </View>
         )}
 
+        {gameState === 'MINE_TUTORIAL' && (
+          <View style={[styles.tutorialContainer, { borderColor: '#FF5500', backgroundColor: 'rgba(40, 14, 0, 0.95)' }]}>
+            <Text style={[styles.tutorialTitle, { color: '#FF5500' }]}>💣 MINES AHEAD 💣</Text>
+            <Text style={styles.tutorialText}>Orange zones are mines. Hitting one costs 15% of your run cash, 10 combo and half your multiplier.</Text>
+            <Text style={styles.tutorialTap}>TAP TO CONTINUE</Text>
+          </View>
+        )}
+
         {gameState === 'RISK' && (
           <View style={styles.riskContainer} pointerEvents="box-none">
             <Text style={styles.riskTitle}>RISK MODE</Text>
@@ -151,7 +168,7 @@ export default function GameUI({
             <Text style={[styles.scrappedText, { color: '#FFF' }]}>{activeBoss.name} HAS FALLEN</Text>
             <Text style={[styles.finalScoreText, { color: activeBoss.themeColor }]} numberOfLines={1}>Secured 💎 {formatNumber(runDiamondsEarned)} to Vault</Text>
             <Text style={[styles.finalScoreText, { color: activeBoss.themeColor }]} numberOfLines={1}>Transferred ${formatNumber(score)} to Bank</Text>
-            <TouchableOpacity onPress={() => setGameState('START')} style={[styles.retryButton, { backgroundColor: activeBoss.themeColor, marginTop: 15 }]}><Text style={[styles.retryButtonText, { color: '#000' }]}>RETURN TO MENU</Text></TouchableOpacity>
+            <TouchableOpacity disabled={!bossWinReady} onPress={() => setGameState('START')} style={[styles.retryButton, { backgroundColor: activeBoss.themeColor, marginTop: 15, opacity: bossWinReady ? 1 : 0.4 }]}><Text style={[styles.retryButtonText, { color: '#000' }]}>RETURN TO MENU</Text></TouchableOpacity>
           </Animated.View>
         )}
 
@@ -174,7 +191,9 @@ export default function GameUI({
         {gameState === 'GAMEOVER' && (
           <View style={styles.gameOverContainer}>
             <Text style={styles.gameOverText}>SYSTEM LOCKED</Text>
-            {activeWorld.id === 'diamond_world' ? (
+            {activeBoss ? (
+              <Text style={styles.scrappedText} numberOfLines={1}>{activeBoss.name}: {bossHitsLeft} hits left</Text>
+            ) : activeWorld.id === 'diamond_world' ? (
               <Text style={[styles.scrappedText, { color: '#00FFFF' }]} numberOfLines={1}>Kept 100% of mined gems: 💎 {formatNumber(runDiamondsEarned)}</Text>
             ) : (
               <Text style={styles.scrappedText} numberOfLines={1}>Scrapped 25% of earnings: +${formatNumber(consolationPrize)}</Text>
