@@ -50,12 +50,14 @@ import {
   saveBossPrizeDay,
   getWorldTurnMs,
   isPerfectHit,
+  APP_STORE_URL,
   PERFECT_BONUS,
   getBloodMoonZoneScale,
   todayKey,
   applyMineHit
 } from '../gameHelpers';
 import { playHit, playSound, resumeMusic, setMusicLevel } from '../sound';
+import { getDailyNumber, loadDaily } from '../dailyVault';
 import { captureRef } from 'react-native-view-shot';
 import { WorldScene } from '../components/WorldScene';
 import type { Hit } from '../components/HitBurst';
@@ -152,6 +154,7 @@ export default function GameScreen() {
   const [firewallWarning, setFirewallWarning] = useState<string | null>(null);
   const firewallWarningTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  const [isDailyDone, setIsDailyDone] = useState(false);
   const [missionBadge, setMissionBadge] = useState(0);
   const [dailyModal, setDailyModal] = useState<{ visible: boolean; streak: number; cash: number; diamonds: number }>({
     visible: false, streak: 0, cash: 0, diamonds: 0,
@@ -446,6 +449,8 @@ export default function GameScreen() {
 
   const loadSavedData = async () => {
     try {
+      // First, because an interrupted Daily Vault pays its prize here.
+      setIsDailyDone((await loadDaily(getDailyNumber())).run !== null);
       const savedBank = await SecureStore.getItemAsync(STORAGE_KEYS.bank);
       const savedDiamonds = await SecureStore.getItemAsync(STORAGE_KEYS.diamonds);
       const savedSkinId = await SecureStore.getItemAsync(STORAGE_KEYS.equippedSkin);
@@ -923,7 +928,7 @@ export default function GameScreen() {
 
   const handleShareResult = async () => {
     const loot = activeWorld.id === 'diamond_world' ? `${formatNumber(runDiamondsEarned)} diamonds` : `$${formatNumber(score)}`;
-    const message = `I just stole ${loot} in Tap Heist with a ${runMaxCombo} combo. Can you beat my heist?`;
+    const message = `I just stole ${loot} in Tap Heist with a ${runMaxCombo} combo. Can you beat my heist?\n${APP_STORE_URL}`;
     let url: string | undefined;
     try {
       // The buttons leave the screen while the picture is taken.
@@ -1431,6 +1436,7 @@ export default function GameScreen() {
           isWinSkipped={isWinSkipped}
           isCapturing={isCapturing}
           missionBadge={missionBadge}
+          isDailyDone={isDailyDone}
           score={score}
           multiplier={multiplier}
           consolationPrize={consolationPrize}

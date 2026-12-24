@@ -24,8 +24,8 @@ export function HomeTitle({ hackerRank }: { hackerRank: string }) {
   );
 }
 
-export function HomePanel({ nextUnlock, missionBadge, onStart }: {
-  nextUnlock: NextUnlock | null; missionBadge: number; onStart: () => void;
+export function HomePanel({ nextUnlock, missionBadge, isDailyDone, onStart }: {
+  nextUnlock: NextUnlock | null; missionBadge: number; isDailyDone: boolean; onStart: () => void;
 }) {
   const router = useRouter();
   const progress = nextUnlock ? (nextUnlock.price - nextUnlock.missing) / nextUnlock.price : 0;
@@ -47,6 +47,8 @@ export function HomePanel({ nextUnlock, missionBadge, onStart }: {
       )}
 
       <Button label="START HEIST" color={COLORS.target} onPress={onStart} />
+      <View style={{ height: 8 }} />
+      <Button small outline label={isDailyDone ? 'Daily Vault: done for today' : 'Daily Vault: one try today'} color={isDailyDone ? COLORS.quiet : COLORS.gold} onPress={() => router.push('/daily' as any)} />
 
       <View style={styles.tabs}>
         {TABS.map(({ label, route, icon }) => (
@@ -68,10 +70,10 @@ const styles = StyleSheet.create({
   title: { color: '#FFFFFF', fontFamily: FONT.bold, fontSize: 44, letterSpacing: 1 },
   rank: { color: COLORS.quiet, fontFamily: FONT.medium, fontSize: 15, marginTop: -4 },
   panel: { width: '100%', paddingHorizontal: 28 },
-  goal: { marginBottom: 20 },
+  goal: { marginBottom: 14 },
   goalRow: { flexDirection: 'row', justifyContent: 'space-between', gap: 12, marginTop: 8 },
   goalText: { color: '#F3F5F7', fontFamily: FONT.medium, fontSize: 15, flexShrink: 1 },
-  tabs: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 16, marginHorizontal: -12 },
+  tabs: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 12, marginHorizontal: -12 },
   tab: { flex: 1, minHeight: 48, alignItems: 'center', justifyContent: 'center', gap: 3 },
   tabText: { color: COLORS.quiet, fontFamily: FONT.medium, fontSize: 12 },
   badge: { position: 'absolute', top: -2, right: 12, backgroundColor: '#E5352B', minWidth: 18, height: 18, borderRadius: 9, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
