@@ -1,7 +1,7 @@
 import React, { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, { cancelAnimation, Easing, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
-import Svg, { Circle, Defs, Ellipse, G, LinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
+import Svg, { Circle, ClipPath, Defs, Ellipse, G, LinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { mixColors } from '../theme';
 
 // Every scene is drawn on this canvas and scaled to fill the screen.
@@ -195,7 +195,7 @@ function ProofOfHistory() {
   );
 }
 
-function BloodMoon() {
+function BloodMoon({ bloodLevel = 1 }: { bloodLevel?: number }) {
   return (
     <>
       <Sky id="blood" colors={['#120309', '#4A0917', '#A32A22']} />
@@ -205,9 +205,11 @@ function BloodMoon() {
           <Stop offset="0.6" stopColor="#E5392F" />
           <Stop offset="1" stopColor="#7E0D1B" />
         </RadialGradient>
+        <ClipPath id="blood-fill"><Rect x={0} y={608 - 436 * bloodLevel} width={W} height={436} /></ClipPath>
       </Defs>
       <Circle cx={195} cy={390} r={264} fill="#E5392F" opacity={0.13} />
-      <Circle cx={195} cy={390} r={218} fill="url(#blood-moon)" opacity={0.85} />
+      <Circle cx={195} cy={390} r={218} fill="#5B3038" />
+      <Circle cx={195} cy={390} r={218} fill="url(#blood-moon)" opacity={0.85} clipPath="url(#blood-fill)" />
       {[[52, 330, 20], [330, 478, 28], [120, 215, 14], [300, 235, 18]].map(([x, y, r]) => <Circle key={x} cx={x} cy={y} r={r} fill="#7E0D1B" opacity={0.4} />)}
       {skyline(23, 110, 150).map(({ x, w, h, windows }, i) => (
         <G key={i}>
@@ -249,7 +251,7 @@ function Nebula() {
   );
 }
 
-const SCENES: Record<string, () => React.JSX.Element> = {
+const SCENES: Record<string, (props: { bloodLevel?: number }) => React.JSX.Element> = {
   darknet: () => <DepositRoom color="#22F08A" />,
   retro: Retro,
   arctic: Arctic,
@@ -326,13 +328,13 @@ const SearchLight = React.memo(function SearchLight() {
   );
 });
 
-export const WorldScene = React.memo(function WorldScene({ worldId, modeColor, isStill = false }: { worldId: string; modeColor?: string; isStill?: boolean }) {
+export const WorldScene = React.memo(function WorldScene({ worldId, modeColor, isStill = false, bloodLevel }: { worldId: string; modeColor?: string; isStill?: boolean; bloodLevel?: number }) {
   const Scene = SCENES[worldId] ?? SCENES.darknet;
   const drift = modeColor || isStill ? undefined : DRIFTS[worldId];
   return (
     <View style={styles.scene} pointerEvents="none">
       <Svg style={fill} viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMid slice">
-        {modeColor ? <DepositRoom color={modeColor} /> : <Scene />}
+        {modeColor ? <DepositRoom color={modeColor} /> : <Scene bloodLevel={bloodLevel} />}
       </Svg>
       {drift && <DriftLayer drift={drift} />}
       {!modeColor && !isStill && worldId === 'zk_vault' && <SearchLight />}

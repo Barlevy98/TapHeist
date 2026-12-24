@@ -137,16 +137,16 @@ export const SKINS: Skin[] = [
 ];
 
 export const WORLDS: World[] = [
-  { id: 'darknet', name: 'DARKNET', currency: 'cash', price: 0, bg: '#050505', vaultRing: '#1A1A1A', textPrimary: '#FFFFFF', textSecondary: '#666666', trait: 'Standard Heist' },
-  { id: 'retro', name: 'RETRO ARCADE', currency: 'cash', price: 3000, bg: '#1A0B2E', vaultRing: '#FF007F', textPrimary: '#FFD700', textSecondary: '#00FFFF', trait: '+20% Cash Multiplier, Slower Speed' },
-  { id: 'arctic', name: 'ARCTIC LAB', currency: 'cash', price: 8000, bg: '#071B33', vaultRing: '#D1D1D6', textPrimary: '#E9F8FF', textSecondary: '#8FC3DE', trait: 'Slippery Pointer (Extra Forgiving Hit Zone)' },
+  { id: 'darknet', name: 'DARKNET', currency: 'cash', price: 0, bg: '#050505', vaultRing: '#1A1A1A', textPrimary: '#FFFFFF', textSecondary: '#666666', trait: 'A normal heist' },
+  { id: 'retro', name: 'RETRO ARCADE', currency: 'cash', price: 3000, bg: '#1A0B2E', vaultRing: '#FF007F', textPrimary: '#FFD700', textSecondary: '#00FFFF', trait: 'The pointer moves in steps. 20% more cash' },
+  { id: 'arctic', name: 'ARCTIC LAB', currency: 'cash', price: 8000, bg: '#071B33', vaultRing: '#D1D1D6', textPrimary: '#E9F8FF', textSecondary: '#8FC3DE', trait: 'The pointer glides on ice. Easier to hit' },
   
-  { id: 'diamond_world', name: 'DIAMOND MINE', currency: 'diamond', price: 120, bg: '#050011', vaultRing: '#110022', textPrimary: '#00FFFF', textSecondary: '#660088', trait: 'Earn Diamonds Only (High Combo Yield)' },
-  { id: 'zk_vault', name: 'ZERO-KNOWLEDGE', currency: 'diamond', price: 250, bg: '#09090B', vaultRing: '#27272A', textPrimary: '#A1A1AA', textSecondary: '#52525B', trait: 'Invisible Target Zone After First Rotation' },
-  { id: 'cyber', name: 'CYBERPUNK NEON', currency: 'diamond', price: 450, bg: '#001A22', vaultRing: '#00FFFF', textPrimary: '#FFFF00', textSecondary: '#FF0055', trait: 'Neon Overdrive: Auto-Risk! No Pauses.' },
-  { id: 'poh_vault', name: 'PROOF-OF-HISTORY', currency: 'diamond', price: 700, bg: '#001008', vaultRing: '#004D2A', textPrimary: '#14F195', textSecondary: '#FFFFFF', trait: 'x5 Base Cash, Fast Speed' },
-  { id: 'blood', name: 'BLOOD MOON', currency: 'diamond', price: 1000, bg: '#1A0000', vaultRing: '#330000', textPrimary: '#FF3B30', textSecondary: '#800000', trait: 'Risk Every 5 Hits, Each Risk Shrinks The Target' },
-  { id: 'nebula', name: 'DEEP NEBULA', currency: 'diamond', price: 2000, bg: '#020210', vaultRing: '#0D1B2A', textPrimary: '#E0AA3E', textSecondary: '#415A77', trait: 'Fast Speed, 5 Diamonds Per Diamond Hit' },
+  { id: 'diamond_world', name: 'DIAMOND MINE', currency: 'diamond', price: 120, bg: '#050011', vaultRing: '#110022', textPrimary: '#00FFFF', textSecondary: '#660088', trait: 'Every target is a diamond. No cash' },
+  { id: 'zk_vault', name: 'ZERO-KNOWLEDGE', currency: 'diamond', price: 250, bg: '#09090B', vaultRing: '#27272A', textPrimary: '#A1A1AA', textSecondary: '#52525B', trait: 'Targets fade out after a moment' },
+  { id: 'cyber', name: 'CYBERPUNK NEON', currency: 'diamond', price: 450, bg: '#001A22', vaultRing: '#00FFFF', textPrimary: '#FFFF00', textSecondary: '#FF0055', trait: 'Always risks, never stops. More diamonds' },
+  { id: 'poh_vault', name: 'PROOF-OF-HISTORY', currency: 'diamond', price: 700, bg: '#001008', vaultRing: '#004D2A', textPrimary: '#14F195', textSecondary: '#FFFFFF', trait: 'The same 5 targets repeat. 5 times the cash' },
+  { id: 'blood', name: 'BLOOD MOON', currency: 'diamond', price: 1000, bg: '#1A0000', vaultRing: '#330000', textPrimary: '#FF3B30', textSecondary: '#800000', trait: 'A risk every 5 hits, and each one shrinks the target' },
+  { id: 'nebula', name: 'DEEP NEBULA', currency: 'diamond', price: 2000, bg: '#020210', vaultRing: '#0D1B2A', textPrimary: '#E0AA3E', textSecondary: '#415A77', trait: 'Faster near the target. 5 diamonds per diamond target' },
 ];
 
 export const POWER_UPS: PowerUp[] = [
