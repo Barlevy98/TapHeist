@@ -1035,7 +1035,7 @@ export default function GameScreen() {
     if (isShieldActive) {
       setIsShieldActive(false);
       cancelAnimation(shieldScale); shieldScale.value = 1;
-      showNearMiss('🛡️ SHIELD BROKEN!');
+      showNearMiss('Shield broken');
       setDirection(-direction);
       placeBossTarget(boss, bossHitsLeft, -direction, focusTapsLeft);
       spinForBoss(boss, bossHitsLeft, -direction);
@@ -1175,7 +1175,7 @@ export default function GameScreen() {
 
       if (isFirewallActive) {
         if (newCombo > 0 && Math.random() < 0.35) { 
-          showFirewallWarning(Math.random() > 0.5 ? '⚠️ ROUTING CHANGED ⚠️' : '⚠️ SPEED GLITCH ⚠️');
+          showFirewallWarning(Math.random() > 0.5 ? 'New route' : 'Speed glitch');
           Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy); 
           nextDirection = Math.random() > 0.5 ? 1 : -1;
           nextDuration *= (Math.random() > 0.5 ? 0.6 : 1.4); 
@@ -1195,7 +1195,7 @@ export default function GameScreen() {
         return;
       } else if (newCombo > 0 && newCombo % 40 === 0) {
         setOverdriveHitsLeft(10);
-        showFirewallWarning('⚡ SYSTEM OVERDRIVE ⚡');
+        showFirewallWarning('Overdrive');
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       } else if (!isOverdrive && newCombo % riskInterval === 0 && activeWorld.id !== 'diamond_world') { 
         if (activeWorld.id === 'cyber') {
@@ -1220,7 +1220,7 @@ export default function GameScreen() {
         setIsShieldActive(false);
         cancelAnimation(shieldScale); shieldScale.value = 1;
         flashMiss();
-        showNearMiss('🛡️ SHIELD BLOCKED MINE!');
+        showNearMiss('Shield blocked a mine');
         const nextDirection = direction === 1 ? -1 : 1;
         setDirection(nextDirection);
         randomizeTarget(undefined, combo);
@@ -1234,7 +1234,7 @@ export default function GameScreen() {
       setCombo(mine.combo);
       setMultiplier(mine.multiplier);
       setDynamicZoneScale(1);
-      showNearMiss(mine.penalty > 0 ? `💣 MINE! -$${formatNumber(mine.penalty)}, MULTIPLIER HALVED` : '💣 MINE! MULTIPLIER HALVED');
+      showNearMiss(mine.penalty > 0 ? `Mine: -$${formatNumber(mine.penalty)}, half multiplier` : 'Mine: half multiplier');
       randomizeTarget(undefined, mine.combo);
       startRotation(getSpeedDuration(mine.combo), direction);
     } else {
@@ -1244,7 +1244,7 @@ export default function GameScreen() {
         setIsShieldActive(false);
         cancelAnimation(shieldScale); shieldScale.value = 1;
         flashMiss();
-        showNearMiss('🛡️ SHIELD BROKEN!');
+        showNearMiss('Shield broken');
         const nextDirection = direction === 1 ? -1 : 1;
         setDirection(nextDirection);
         randomizeTarget();

@@ -60,10 +60,9 @@ describe('BossesScreen - Linear Progression', () => {
     const { getByText, queryByText } = await render(<BossesScreen />);
 
     await waitFor(() => {
-      expect(getByText('FIRST BOSS')).toBeTruthy();
-      expect(queryByText('SECOND BOSS')).toBeNull();
-      expect(getByText('CLASSIFIED THREAT')).toBeTruthy();
-      expect(getByText('Requires elimination of previous target.')).toBeTruthy();
+      expect(getByText('First Boss')).toBeTruthy();
+      expect(queryByText('Second Boss')).toBeNull();
+      expect(getByText('Beat First Boss first')).toBeTruthy();
     });
   });
 
@@ -76,10 +75,10 @@ describe('BossesScreen - Linear Progression', () => {
     const { getByText, queryByText } = await render(<BossesScreen />);
 
     await waitFor(() => {
-      expect(getByText('FIRST BOSS')).toBeTruthy();
-      expect(getByText('ELIMINATED')).toBeTruthy();
-      expect(getByText('SECOND BOSS')).toBeTruthy();
-      expect(queryByText('CLASSIFIED THREAT')).toBeNull();
+      expect(getByText('First Boss')).toBeTruthy();
+      expect(getByText('Beaten')).toBeTruthy();
+      expect(getByText('Second Boss')).toBeTruthy();
+      expect(queryByText('Beat First Boss first')).toBeNull();
     });
   });
 });

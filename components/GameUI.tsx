@@ -2,11 +2,13 @@ import React, { useEffect, useState } from 'react';
 import { Dimensions, StyleSheet, Text, View, TouchableOpacity } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { useRouter } from 'expo-router';
-import { CORE_TUTORIAL_STEPS, formatNumber } from '../gameHelpers';
+import { CORE_TUTORIAL_STEPS, formatNumber, titleCase } from '../gameHelpers';
 import { SKINS } from '../gamedata';
 import { BOSS_PHASES, getBossPhase } from '../bossFight';
 import { COLORS, FONT } from '../theme';
 import { Button } from './Button';
+import { Price } from './Price';
+import { Card, Popup, TEXT } from './Screen';
 import { HomePanel, HomeTitle } from './HomeScreen';
 import { useCountUp } from './VaultOpen';
 
@@ -72,27 +74,13 @@ export default function GameUI({
         )}
 
         {gameState === 'FIREWALL_TUTORIAL' && (
-          <View style={styles.tutorialContainer}>
-            <Text style={[styles.tutorialTitle, { color: '#FFCC00' }]}>🔥 FIREWALL ENCOUNTERED 🔥</Text>
-            <Text style={styles.tutorialText}>The system has detected your intrusion! The zone is shrinking and rotating faster. Every hit guarantees 3 Diamonds.</Text>
-            <Text style={[styles.tutorialTap, { color: '#FF3B30' }]}>TAP TO START BREACH</Text>
-          </View>
+          <Tip title="Firewall" color={COLORS.danger} text="The vault fights back: the target shrinks and the pointer speeds up. Every hit pays 3 diamonds." action="Tap to start" />
         )}
-
         {gameState === 'TUTORIAL' && (
-          <View style={styles.tutorialContainer}>
-            <Text style={styles.tutorialTitle}>💎 PREMIUM TARGET DETECTED 💎</Text>
-            <Text style={styles.tutorialText}>Cyan zones with 💎 award Diamonds to your vault, even if you fail later.</Text>
-            <Text style={styles.tutorialTap}>TAP TO CONTINUE</Text>
-          </View>
+          <Tip title="Diamond target" color={COLORS.diamond} text="Blue targets pay diamonds. You keep them even if you miss later." action="Tap to continue" />
         )}
-
         {gameState === 'MINE_TUTORIAL' && (
-          <View style={[styles.tutorialContainer, { borderColor: '#FF5500', backgroundColor: 'rgba(40, 14, 0, 0.95)' }]}>
-            <Text style={[styles.tutorialTitle, { color: '#FF5500' }]}>💣 MINES AHEAD 💣</Text>
-            <Text style={styles.tutorialText}>Orange zones are mines. Hitting one costs 15% of your run cash, 10 combo and half your multiplier.</Text>
-            <Text style={styles.tutorialTap}>TAP TO CONTINUE</Text>
-          </View>
+          <Tip title="Mines ahead" color={COLORS.mine} text="Orange zones are mines. Hitting one costs 15% of your run cash, 10 combo and half your multiplier." action="Tap to continue" />
         )}
 
         {gameState === 'RISK' && (
@@ -115,13 +103,14 @@ export default function GameUI({
         )}
 
         {gameState === 'BOSS_DEFEATED' && activeBoss && (
-          <Animated.View style={[styles.gameOverContainer, successPulseStyle]}>
-            <Text style={[styles.successText, { color: activeBoss.themeColor }]}>SYSTEM COMPROMISED</Text>
-            <Text style={[styles.scrappedText, { color: '#FFF' }]}>{activeBoss.name} HAS FALLEN</Text>
-            <Text style={[styles.finalScoreText, { color: activeBoss.themeColor }]} numberOfLines={1}>Secured 💎 {formatNumber(runDiamondsEarned)} to Vault</Text>
-            <Text style={[styles.finalScoreText, { color: activeBoss.themeColor }]} numberOfLines={1}>Transferred ${formatNumber(score)} to Bank</Text>
-            {trophy && <Text style={styles.scrappedText}>Trophy pointer {trophy.name} is in the shop</Text>}
-<View style={{ width: '100%', paddingHorizontal: 28, marginTop: 10 }}><Button label="RETURN TO MENU" color={activeBoss.themeColor} disabled={!bossWinReady} onPress={goHome} /></View>
+          <Animated.View style={[styles.panel, successPulseStyle]}>
+            <Text style={[styles.gameOverText, { color: '#FFFFFF', fontSize: 28 }]} numberOfLines={1} adjustsFontSizeToFit>{titleCase(activeBoss.name)} beaten</Text>
+            <View style={styles.prizes}>
+              <Price amount={score} currency="cash" size={26} />
+              <Price amount={runDiamondsEarned} currency="diamond" size={26} />
+            </View>
+            {trophy && <Text style={[styles.endText, { color: COLORS.gold }]}>New pointer in the shop: {titleCase(trophy.name)}</Text>}
+            <Button label="CONTINUE" color={activeBoss.themeColor} disabled={!bossWinReady} onPress={goHome} />
           </Animated.View>
         )}
 
@@ -161,65 +150,54 @@ export default function GameUI({
       </View>
 
       {introStep !== null && introStep < 3 && gameState === 'START' && (
-        <View style={styles.introOverlay}>
-          <View style={styles.introCard}>
-            <Text style={styles.introTitle}>{CORE_TUTORIAL_STEPS[introStep].title}</Text>
-            <Text style={styles.introText}>{CORE_TUTORIAL_STEPS[introStep].text}</Text>
-            <Text style={styles.introProgress}>{introStep + 1} / 3</Text>
-            <TouchableOpacity onPress={advanceIntro} style={styles.introButton}><Text style={styles.introButtonText}>{introStep < 2 ? 'NEXT' : 'START HEIST'}</Text></TouchableOpacity>
-          </View>
-        </View>
+        <Popup title={CORE_TUTORIAL_STEPS[introStep].title}>
+          <Text style={styles.popupText}>{CORE_TUTORIAL_STEPS[introStep].text}</Text>
+          <Button small label={introStep < 2 ? 'Next' : 'Start heist'} color={COLORS.target} onPress={advanceIntro} />
+          <Text style={[TEXT.small, { textAlign: 'center' }]}>{introStep + 1} / 3</Text>
+        </Popup>
       )}
 
       {dailyModal.visible && gameState === 'START' && introStep !== null && introStep >= 3 && (
-        <View style={styles.introOverlay}>
-          <View style={[styles.introCard, { borderColor: '#FFCC00' }]}>
-            <Text style={[styles.introTitle, { color: '#FFCC00' }]}>DAILY BONUS</Text>
-            <Text style={styles.introText}>Day {dailyModal.streak} streak! Claim +${formatNumber(dailyModal.cash)}{dailyModal.diamonds > 0 ? ` and 💎 ${dailyModal.diamonds}` : ''}.</Text>
-            <TouchableOpacity onPress={handleClaimDaily} style={[styles.introButton, { backgroundColor: '#FFCC00' }]}><Text style={[styles.introButtonText, { color: '#000' }]}>CLAIM</Text></TouchableOpacity>
-            <TouchableOpacity onPress={() => setDailyModal((m: any) => ({ ...m, visible: false }))} style={styles.introSkip}><Text style={styles.introSkipText}>Later</Text></TouchableOpacity>
+        <Popup title="Daily bonus" color={COLORS.gold}>
+          <Text style={styles.popupText}>Day {dailyModal.streak} in a row</Text>
+          <View style={styles.prizes}>
+            <Price amount={dailyModal.cash} currency="cash" size={26} />
+            {dailyModal.diamonds > 0 && <Price amount={dailyModal.diamonds} currency="diamond" size={26} />}
           </View>
-        </View>
+          <Button small label="Claim" color={COLORS.gold} onPress={handleClaimDaily} />
+          <Button small outline label="Later" color="#FFFFFF" onPress={() => setDailyModal((m: any) => ({ ...m, visible: false }))} />
+        </Popup>
       )}
 
       {rankUpModal && ['START', 'CASHED_OUT', 'GAMEOVER', 'BOSS_DEFEATED'].includes(gameState) && (
-        <View style={styles.modalOverlay}>
-          <View style={[styles.modalContent, { borderColor: '#00FF66', padding: 25 }]}>
-            <Text style={[styles.modalTitle, { color: '#00FF66' }]}>RANK UP!</Text>
-            <Text style={styles.modalText}>Your new hacker title is:</Text>
-            <Text style={{ fontSize: 24, fontFamily: FONT.bold, color: '#00FFFF', marginVertical: 10, textAlign: 'center' }}>{rankUpModal.rank}</Text>
-            
-            {(rankUpModal.cashReward > 0 || rankUpModal.diamondReward > 0) && (
-              <View style={{ backgroundColor: 'rgba(0,255,102,0.1)', padding: 12, borderRadius: 10, marginBottom: 20, width: '100%', alignItems: 'center', borderWidth: 1, borderColor: '#00FF66' }}>
-                <Text style={{ color: '#FFF', fontSize: 12, fontFamily: FONT.semibold, marginBottom: 5 }}>PROMOTION BONUS</Text>
-                {rankUpModal.cashReward > 0 && (
-                  <Text style={{ color: '#00FF66', fontSize: 20, fontFamily: FONT.bold }}>
-                    +${formatNumber(rankUpModal.cashReward)}
-                  </Text>
-                )}
-                {rankUpModal.diamondReward > 0 && (
-                  <Text style={{ color: '#00FFFF', fontSize: 20, fontFamily: FONT.bold }}>
-                    +💎 {formatNumber(rankUpModal.diamondReward)}
-                  </Text>
-                )}
-              </View>
-            )}
-
-            <TouchableOpacity onPress={() => setRankUpModal(null)} style={[styles.dangerButton, { backgroundColor: '#00FF66' }]}>
-              <Text style={[styles.dangerButtonText, { color: '#000' }]}>CLAIM & CONTINUE</Text>
-            </TouchableOpacity>
+        <Popup title="New rank" color={COLORS.gold}>
+          <Text style={[styles.gameOverText, { color: COLORS.gold }]} numberOfLines={2} adjustsFontSizeToFit>{titleCase(rankUpModal.rank)}</Text>
+          <View style={styles.prizes}>
+            {rankUpModal.cashReward > 0 && <Price amount={rankUpModal.cashReward} currency="cash" size={26} />}
+            {rankUpModal.diamondReward > 0 && <Price amount={rankUpModal.diamondReward} currency="diamond" size={26} />}
           </View>
-        </View>
+          <Button small label="Continue" color={COLORS.gold} onPress={() => setRankUpModal(null)} />
+        </Popup>
       )}
 
       {firewallWarning && (gameState === 'PLAYING' || gameState === 'BOSS_BATTLE') && (
         <View style={styles.scrambleOverlay} pointerEvents="none">
-          <View style={styles.scrambleBox}>
-            <Text style={styles.scrambleText}>{firewallWarning}</Text>
-          </View>
+          <Text style={styles.scrambleText}>{firewallWarning}</Text>
         </View>
       )}
     </>
+  );
+}
+
+function Tip({ title, text, action, color }: { title: string; text: string; action: string; color: string }) {
+  return (
+    <View style={{ width: '100%', paddingHorizontal: 28 }} pointerEvents="none">
+      <Card color={color}>
+        <Text style={[styles.tipTitle, { color }]}>{title}</Text>
+        <Text style={styles.popupText}>{text}</Text>
+        <Text style={[TEXT.heading, { textAlign: 'center' }]}>{action}</Text>
+      </Card>
+    </View>
   );
 }
 
@@ -254,41 +232,17 @@ const styles = StyleSheet.create({
   link: { minHeight: 44, minWidth: 80, alignItems: 'center', justifyContent: 'center' },
   linkText: { fontFamily: FONT.semibold, fontSize: 16 },
   uiContainer: { position: 'absolute', bottom: 24, alignItems: 'center', width: '100%', zIndex: 20 },
-  
-  
+
   riskTitle: { fontSize: 26, fontFamily: FONT.bold, textAlign: 'center' },
   riskTutorialText: { fontSize: 15, lineHeight: 21, fontFamily: FONT.medium, textAlign: 'center' },
-  
-  
-  gameOverContainer: { alignItems: 'center', width: '100%' },
-  gameOverText: { fontSize: 32, fontFamily: FONT.bold, textAlign: 'center' },
-  successText: { fontSize: 26, color: '#00FF66', fontFamily: FONT.bold, letterSpacing: 2, textAlign: 'center' },
-  scrappedText: { fontSize: 13, color: '#FFCC00', marginTop: 5, marginBottom: 8, fontFamily: FONT.semibold, textAlign: 'center' },
-  finalScoreText: { fontSize: 14, marginTop: 5, marginBottom: 8 },
-  
-  tutorialContainer: { alignItems: 'center', backgroundColor: 'rgba(0, 255, 255, 0.1)', padding: 20, borderRadius: 20, borderWidth: 2, borderColor: '#00FFFF', width: '85%' },
-  tutorialTitle: { fontSize: 16, color: '#00FFFF', fontFamily: FONT.bold, marginBottom: 10, textAlign: 'center' },
-  tutorialText: { color: '#FFF', fontSize: 13, textAlign: 'center', marginBottom: 20 },
-  tutorialTap: { color: '#FFCC00', fontSize: 14, fontFamily: FONT.semibold, letterSpacing: 1 },
-  
-  introOverlay: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(0,0,0,0.88)', justifyContent: 'center', alignItems: 'center', zIndex: 200, padding: 24 },
-  introCard: { width: '100%', maxWidth: 340, backgroundColor: '#111', borderWidth: 2, borderColor: '#00FF66', borderRadius: 20, padding: 24, alignItems: 'center' },
-  introTitle: { fontSize: 18, color: '#00FF66', fontFamily: FONT.bold, marginBottom: 12, textAlign: 'center', letterSpacing: 1 },
-  introText: { color: '#FFF', fontSize: 14, textAlign: 'center', lineHeight: 22, marginBottom: 16 },
-  introProgress: { color: '#666', fontSize: 12, fontFamily: FONT.semibold, marginBottom: 16 },
-  introButton: { backgroundColor: '#00FF66', paddingVertical: 14, paddingHorizontal: 32, borderRadius: 28, width: '100%', alignItems: 'center' },
-  introButtonText: { color: '#0A0A0A', fontFamily: FONT.bold, fontSize: 15 },
-  introSkip: { marginTop: 14 },
-  introSkipText: { color: '#666', fontSize: 13, fontFamily: FONT.semibold },
-  
-  modalOverlay: { position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, backgroundColor: 'rgba(0,0,0,0.85)', justifyContent: 'center', alignItems: 'center', zIndex: 100 },
-  modalContent: { width: '80%', backgroundColor: '#111', borderWidth: 2, borderColor: '#FF3B30', padding: 25, borderRadius: 20, alignItems: 'center' },
-  modalTitle: { fontSize: 24, color: '#FF3B30', fontFamily: FONT.bold, letterSpacing: 2, marginBottom: 10 },
-  modalText: { color: '#FFF', fontSize: 16, textAlign: 'center', marginBottom: 5 },
-  dangerButton: { backgroundColor: '#FF3B30', paddingVertical: 15, borderRadius: 30, width: '100%', alignItems: 'center' },
-  dangerButtonText: { color: '#FFF', fontFamily: FONT.bold, fontSize: 15 },
 
+  gameOverText: { fontSize: 32, fontFamily: FONT.bold, textAlign: 'center' },
+
+
+  tipTitle: { fontFamily: FONT.bold, fontSize: 22, textAlign: 'center' },
+  popupText: { ...TEXT.body, fontSize: 16, textAlign: 'center' },
+  prizes: { flexDirection: 'row', justifyContent: 'center', gap: 20 },
+
+  scrambleText: { color: '#FFFFFF', backgroundColor: 'rgba(120,10,14,0.9)', borderRadius: 14, overflow: 'hidden', paddingHorizontal: 18, paddingVertical: 8, fontSize: 20, fontFamily: FONT.bold },
   scrambleOverlay: { position: 'absolute', top: '25%', width: '100%', alignItems: 'center', zIndex: 150 },
-  scrambleBox: { backgroundColor: 'rgba(255, 0, 0, 0.15)', borderWidth: 2, borderColor: '#FF3B30', paddingVertical: 10, paddingHorizontal: 20, borderRadius: 12 },
-  scrambleText: { color: '#FF3B30', fontSize: 20, fontFamily: FONT.bold, letterSpacing: 2, textAlign: 'center', textShadowColor: '#FF3B30', textShadowOffset: { width: 0, height: 0 }, textShadowRadius: 10 }
 });

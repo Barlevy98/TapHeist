@@ -298,9 +298,9 @@ export function getNextUnlock(
 }
 
 export const CORE_TUTORIAL_STEPS = [
-  { title: 'STEP 1: THE HACK', text: 'Tap when your pointer hits the green zone on the vault ring.' },
-  { title: 'STEP 2: RISK MODE', text: 'Every 10 hits, the system pauses. Cash out your run earnings or Risk It to double your multiplier.' },
-  { title: 'STEP 3: FAILURE COST', text: 'Miss the zone and you lose 75% of this run\'s cash. Only 25% gets scrapped into your bank.' },
+  { title: 'Crack the vault', text: 'Tap when your pointer hits the green zone.' },
+  { title: 'Take it or risk it', text: 'Every 10 hits you choose: cash out and keep the loot, or risk it and double the multiplier.' },
+  { title: 'Do not miss', text: 'If you miss, the vault locks and you keep only 25% of the loot.' },
 ];
 
 export const PRESTIGE_TIERS = [
