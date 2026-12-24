@@ -20,9 +20,9 @@ describe('GameUI - V2.0 Screens', () => {
 
   it('renders START screen correctly', async () => {
     const { getByText } = await render(<GameUI {...baseProps} gameState="START" hackerRank="WHITE HAT" />);
-    expect(getByText('TAP TO HACK')).toBeTruthy();
-    expect(getByText('RANK: WHITE HAT')).toBeTruthy();
-    expect(getByText('MEGA VAULTS')).toBeTruthy();
+    expect(getByText('START HEIST')).toBeTruthy();
+    expect(getByText('White Hat')).toBeTruthy();
+    for (const tab of ['Shop', 'Upgrades', 'Bosses', 'Missions', 'Profile']) expect(getByText(tab)).toBeTruthy();
   });
 
   it('renders BOSS_DEFEATED screen correctly', async () => {

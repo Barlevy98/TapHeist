@@ -116,6 +116,9 @@ export default function StatsScreen() {
           </View>
         </View>
 
+        <TouchableOpacity onPress={() => router.push('/settings')} style={styles.settingsButton}>
+          <Text style={styles.settingsButtonText}>SETTINGS</Text>
+        </TouchableOpacity>
         <TouchableOpacity onPress={() => router.back()} style={styles.closeButton}>
           <Text style={styles.closeButtonText}>BACK TO MENU</Text>
         </TouchableOpacity>
@@ -200,6 +203,8 @@ const styles = StyleSheet.create({
   },
   infoBtnText: { color: '#00FF66', fontSize: 10, fontWeight: 'bold' },
 
+  settingsButton: { paddingVertical: 13, borderRadius: 30, alignItems: 'center', borderWidth: 1.5, borderColor: '#666', width: '100%', marginTop: 10 },
+  settingsButtonText: { color: '#FFF', fontWeight: '900', fontSize: 15, letterSpacing: 1 },
   closeButton: {
     marginTop: 'auto',
     marginBottom: 40,

@@ -1,13 +1,13 @@
 import React, { useEffect } from 'react';
 import { StyleSheet, View, Text } from 'react-native';
-import Animated, { useSharedValue, useAnimatedStyle, withTiming, withSequence, Easing } from 'react-native-reanimated';
+import Animated, { useSharedValue, useAnimatedStyle, withTiming, withSequence, withRepeat, cancelAnimation, Easing } from 'react-native-reanimated';
 import Svg, { Circle, Polygon, Path, Defs, LinearGradient, Stop, Rect, G } from 'react-native-svg';
 import { GradientPointer } from './GradientPointer';
 import { arcPath, polar, VaultBase, VaultHub, VaultWheel } from './VaultBody';
 import { BossArmor, BossHub, BossStatus } from './BossStage';
 import { COLORS, FONT, getVaultTheme, luminance } from '../theme';
 
-const HUB_SIZE = 96;
+const HUB_PART = 0.35;
 const BOSS_HUB_PART = 0.57;
 const TRAIL_STEPS = 10;
 const TRAIL_STEP_DEGREES = 4;
@@ -36,6 +36,7 @@ export default function VaultRing({
   riskInterval = 10,
   modeColor,
   isOverdrive,
+  isLocked = false,
   isDecoyActive = false,
   decoyAngle = 180,
   decoyZoneSize = 18
@@ -52,7 +53,9 @@ export default function VaultRing({
   else if (isDiamondTarget) targetColor = diamondColor;
 
   const comboScale = useSharedValue(1);
-  const wheelTurn = useSharedValue(0);
+  const wheelTurn = useSharedValue(combo * 15);
+  const idleTurn = useSharedValue(0);
+  const isHome = gameState === 'START';
 
   useEffect(() => {
     wheelTurn.value = withTiming(combo * 15, { duration: 220, easing: Easing.out(Easing.back(2)) });
@@ -64,8 +67,14 @@ export default function VaultRing({
     }
   }, [combo]);
 
+  useEffect(() => {
+    if (!isHome) return;
+    idleTurn.value = withRepeat(withTiming(idleTurn.value + 360, { duration: 40000, easing: Easing.linear }), -1, false);
+    return () => cancelAnimation(idleTurn);
+  }, [isHome]);
+
   const comboAnimatedStyle = useAnimatedStyle(() => ({ transform: [{ scale: comboScale.value }] }));
-  const wheelStyle = useAnimatedStyle(() => ({ transform: [{ rotate: `${wheelTurn.value}deg` }] }));
+  const wheelStyle = useAnimatedStyle(() => ({ transform: [{ rotate: `${wheelTurn.value + idleTurn.value}deg` }] }));
 
   const isDynamicPlaying = gameState === 'PLAYING' && combo >= 60;
   const ringTargetAnimatedStyle = [targetOpacityStyle, isDynamicPlaying && targetOffsetStyle ? targetOffsetStyle : null];
@@ -78,7 +87,7 @@ export default function VaultRing({
   const [markerX, markerY] = polar(c, radius, targetAngle + zoneSize / 2);
 
   // Bolts close as the next risk choice gets near.
-  const boltsLocked = combo > 0 && !activeBoss ? Math.ceil(((((combo - 1) % riskInterval) + 1) / riskInterval) * 8) : 0;
+  const boltsLocked = isLocked ? 8 : combo > 0 && !activeBoss ? Math.ceil(((((combo - 1) % riskInterval) + 1) / riskInterval) * 8) : 0;
 
   const wheelSize = (radius - STROKE_WIDTH / 2) * 1.52;
   const outline = luminance(activeSkin.color) < 0.05 ? '#E9EDF2' : 'none';
@@ -148,7 +157,7 @@ export default function VaultRing({
         </Animated.View>
       )}
 
-      <Animated.View style={[styles.pointerContainer, pointerAnimatedStyle, { width: CIRCLE_SIZE, height: CIRCLE_SIZE }]}>
+      {!isHome && <Animated.View style={[styles.pointerContainer, pointerAnimatedStyle, { width: CIRCLE_SIZE, height: CIRCLE_SIZE }]}>
         {isRunning && (
           <Svg width={CIRCLE_SIZE} height={CIRCLE_SIZE} style={styles.layer}>
             {Array.from({ length: TRAIL_STEPS }, (_, i) => {
@@ -211,13 +220,13 @@ export default function VaultRing({
             <Polygon points="20,86 26,90 26,98 20,105 14,98 14,90" fill="#000" opacity="0.5" />
           </Svg>
         )}
-      </Animated.View>
+      </Animated.View>}
 
       <View style={[styles.layer, styles.hub]} pointerEvents="none">
         {activeBoss ? (
           <BossHub key={activeBoss.id} boss={activeBoss} hitsLeft={bossHitsLeft} defeated={gameState === 'BOSS_DEFEATED'} size={CIRCLE_SIZE * BOSS_HUB_PART} theme={theme} watchStyle={pointerAnimatedStyle} />
         ) : (
-          <VaultHub size={HUB_SIZE} theme={theme} capped={!(isRunning && combo > 0)} />
+          <VaultHub size={CIRCLE_SIZE * HUB_PART} theme={theme} capped={!(isRunning && combo > 0)} />
         )}
         {!activeBoss && isRunning && combo > 0 && (
           <Animated.View style={[styles.layer, comboAnimatedStyle]}>

@@ -1,6 +1,7 @@
 import React from 'react';
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import { renderRouter } from 'expo-router/testing-library';
+import { Share } from 'react-native';
 import { Stack, router } from 'expo-router';
 
 // Runs the real screens. Only native modules and the random target choice are replaced.
@@ -19,6 +20,7 @@ jest.mock('expo-haptics', () => ({
   ImpactFeedbackStyle: { Light: 'light', Medium: 'medium', Heavy: 'heavy' },
   NotificationFeedbackType: { Success: 'success', Error: 'error', Warning: 'warning' },
 }));
+jest.mock('react-native-view-shot', () => ({ captureRef: async () => 'file:///heist.png' }));
 jest.mock('expo-store-review', () => ({ hasAction: async () => false, requestReview: () => {} }));
 jest.mock('react-native-reanimated', () => require('react-native-reanimated/mock'));
 jest.mock('react-native-google-mobile-ads', () => {
@@ -101,8 +103,53 @@ describe('cash out', () => {
     const riskIt = screen.getByText(/RISK IT/);
     await act(async () => { fireEvent.press(cashOut); fireEvent.press(riskIt); });
     await settle();
-    expect(screen.getByText('HACK SUCCESSFUL')).toBeTruthy();
+    expect(screen.getByText('VAULT OPEN')).toBeTruthy();
     expect(mockStore.vault_bank).toBe('1040');
+  });
+});
+
+describe('open vault', () => {
+  const cashOut = async () => {
+    await tap();
+    for (let i = 0; i < 10; i++) await tap();
+    await press(/CASH OUT/);
+  };
+
+  it('counts up to exactly what was banked', async () => {
+    await start();
+    await cashOut();
+    await settle(2000);
+    expect(screen.getByText('$40')).toBeTruthy();
+    expect(mockStore.vault_bank).toBe('1040');
+  });
+
+  it('is skipped by the first tap, and the second tap starts the next heist', async () => {
+    await start();
+    await cashOut();
+    await tap();
+    expect(screen.getByText('VAULT OPEN')).toBeTruthy();
+    expect(screen.getByText('$40')).toBeTruthy();
+    await tap();
+    expect(screen.queryByText('VAULT OPEN')).toBeNull();
+    expect(screen.getByText('ARSENAL')).toBeTruthy();
+  });
+
+  it('shares a picture of it', async () => {
+    const share = jest.spyOn(Share, 'share').mockResolvedValue({ action: 'sharedAction' } as any);
+    await start();
+    await cashOut();
+    await press('Share this heist');
+    await settle(200);
+    expect(share).toHaveBeenCalledWith(expect.objectContaining({ url: 'file:///heist.png', message: expect.stringContaining('$40') }));
+    expect(screen.getByText('NEXT HEIST')).toBeTruthy();
+  });
+});
+
+describe('home', () => {
+  it('shows how far the next unlock is', async () => {
+    await start({ vault_bank: '100', vault_unlocked_skins: '["white"]' });
+    expect(screen.getByText('Next: Neon Pink')).toBeTruthy();
+    expect(screen.getByText('$250 to go')).toBeTruthy();
   });
 });
 
@@ -116,7 +163,7 @@ describe('boss fights', () => {
     // 19 paid hits of 4 x 8 x 4, plus $250,000 x 8
     expect(mockStore.vault_bank).toBe(String(1000 + 19 * 128 + 2000000));
     expect(screen.getByText(`Transferred $${(19 * 128 + 2000000).toLocaleString()} to Bank`)).toBeTruthy();
-    await settle(1600);
+    await settle(1800);
     expect(screen.getByText('RANK UP!')).toBeTruthy();
     expect(mockStore.vault_diamonds).toBe('75'); // 50 for the boss, 25 for WHITE HAT
   });

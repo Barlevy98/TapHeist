@@ -46,18 +46,21 @@ import {
   getBossReward,
   applyMineHit
 } from '../gameHelpers';
-import { isLightColor, mixColors } from '../theme';
+import { captureRef } from 'react-native-view-shot';
+import VaultOpen, { getLootTier, VAULT_OPEN_MS } from '../components/VaultOpen';
+import { COLORS, isLightColor, mixColors } from '../theme';
 import { pickTargetAngle, pickIsDiamond, pickBossTrick, pickJumpLead } from '../targetPicker';
 import { BOSS_LIVES, JUMP_DELAY_MS, getBossPace, getBossPhase, getFakeAngles, getJumpAngle, getPhaseStart, getTrickChance } from '../bossFight';
 
-const { width } = Dimensions.get('window');
-const CIRCLE_SIZE = width * 0.7;
+const { width, height } = Dimensions.get('window');
+const CIRCLE_SIZE = Math.min(width * 0.7, height * 0.325);
+const VAULT_LIFT = Math.min(85, height * 0.1);
 const STROKE_WIDTH = 25;
 const ZONE_SIZE = 45;
 const BASE_REWARD = 4;
 const FAIL_REWARD_FRACTION = 0.25;
 const DIAMOND_CHANCE = 0.20;
-const BOSS_WIN_SHOW_MS = 1600; // lets the boss break apart before the rank window covers it
+const WIN_SHOW_MS = VAULT_OPEN_MS; // nothing covers a win before it has played out
 const NEAR_MISS_MULTIPLIER = 1.35;
 const HIT_BUFFER = 0.8;
 const DYNAMIC_COMBO_THRESHOLD = 60;
@@ -112,7 +115,12 @@ export default function GameScreen() {
   const [isFrozen, setIsFrozen] = useState(false);
   const isFrozenRef = useRef(false);
 
-  const [mainNextUnlock, setMainNextUnlock] = useState<any>(null);
+  const [unlockedItems, setUnlockedItems] = useState<{ skins: string[]; worlds: string[] }>({ skins: [], worlds: [] });
+  const [isWinSkipped, setIsWinSkipped] = useState(false);
+  const winEndsAt = useRef(0);
+  const reviewTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [isCapturing, setIsCapturing] = useState(false);
+  const screenRef = useRef<any>(null);
   const [isInventoryOpen, setIsInventoryOpen] = useState(false);
   const inventoryProgress = useSharedValue(0);
 
@@ -243,11 +251,11 @@ export default function GameScreen() {
   
   const displayWorld = isOverdrive
     ? { ...activeWorld, bg: '#1A1A00', vaultRing: '#FFD700', textPrimary: '#FFCC00', textSecondary: '#FFF' }
-    : isFirewallActive 
+    : isFirewallActive && gameState !== 'START'
       ? { ...activeWorld, bg: '#1A0000', vaultRing: '#FFCC00', textPrimary: '#FFCC00', textSecondary: '#FF3B30' } 
       : (isBossScene && activeBoss
           ? { ...activeWorld, bg: mixColors('#060608', activeBoss.themeColor, 0.05), vaultRing: activeBoss.themeColor, textPrimary: activeBoss.themeColor, textSecondary: '#FFF' } 
-          : activeWorld);
+          : gameState === 'CASHED_OUT' ? { ...activeWorld, bg: '#0D0A04', textPrimary: '#FFFFFF' } : activeWorld);
 
   const currentRewardTier = getRewardTier(combo + 1, activeWorld.id);
 
@@ -281,6 +289,14 @@ export default function GameScreen() {
   const bagItem1Style = useAnimatedStyle(() => ({ transform: [{ translateY: -70 * inventoryProgress.value }, { scale: 0.5 + 0.5 * inventoryProgress.value }], opacity: inventoryProgress.value, position: 'absolute' }));
   const bagItem2Style = useAnimatedStyle(() => ({ transform: [{ translateY: -140 * inventoryProgress.value }, { scale: 0.5 + 0.5 * inventoryProgress.value }], opacity: inventoryProgress.value, position: 'absolute' }));
   const bagItem3Style = useAnimatedStyle(() => ({ transform: [{ translateY: -210 * inventoryProgress.value }, { scale: 0.5 + 0.5 * inventoryProgress.value }], opacity: inventoryProgress.value, position: 'absolute' }));
+
+  // Screens with buttons lift the vault, so nothing covers it.
+  const isVaultLifted = !['PLAYING', 'BOSS_BATTLE', 'TUTORIAL', 'MINE_TUTORIAL'].includes(gameState);
+  const vaultLift = useSharedValue(-VAULT_LIFT);
+  useEffect(() => {
+    vaultLift.value = withTiming(isVaultLifted ? -VAULT_LIFT : 0, { duration: 280, easing: Easing.out(Easing.quad) });
+  }, [isVaultLifted]);
+  const vaultLiftStyle = useAnimatedStyle(() => ({ transform: [{ translateY: vaultLift.value }] }));
 
   const resetDynamicTarget = useCallback(() => {
     cancelAnimation(dynamicTargetOffset);
@@ -452,6 +468,12 @@ export default function GameScreen() {
 
       setInventory(await getPowerUpInventory());
       setMissionBadge(await countClaimableMissions());
+
+      const [savedSkins, savedWorlds] = await Promise.all([
+        SecureStore.getItemAsync(STORAGE_KEYS.unlockedSkins),
+        SecureStore.getItemAsync(STORAGE_KEYS.unlockedWorlds),
+      ]);
+      setUnlockedItems({ skins: savedSkins ? JSON.parse(savedSkins) : [], worlds: savedWorlds ? JSON.parse(savedWorlds) : [] });
 
       const daily = await getDailyRewardInfo();
       if (daily.canClaim) {
@@ -633,6 +655,7 @@ export default function GameScreen() {
   const startGame = async () => {
     if (introStep !== null && introStep < 3) return;
     
+    if (reviewTimer.current) clearTimeout(reviewTimer.current);
     runPaidRef.current = false;
     setGamesSinceAd(prev => prev + 1);
 
@@ -832,19 +855,18 @@ export default function GameScreen() {
     updateStatsRecord(STORAGE_KEYS.bestRunCash, score);
     updateStatsRecord(STORAGE_KEYS.bestRunDiamonds, runDiamondsEarned);
 
-    awardRankUp(newHeists, lifetimeMaxCombo);
+    awardRankUp(newHeists, lifetimeMaxCombo, WIN_SHOW_MS);
     
-    if (score >= 50000) {
-      if (await StoreReview.hasAction()) StoreReview.requestReview();
+    if (score >= 50000 && (await StoreReview.hasAction())) {
+      reviewTimer.current = setTimeout(() => StoreReview.requestReview(), WIN_SHOW_MS);
     }
+
+    setIsWinSkipped(false);
+    winEndsAt.current = Date.now() + WIN_SHOW_MS;
     
+    // The ad waits for the next heist, so it does not cover the open vault.
     setGameState('CASHED_OUT');
     setMissionBadge(await countClaimableMissions());
-
-    if (gamesSinceAd >= 5 && interstitialLoaded) {
-      interstitialAd.show();
-      setGamesSinceAd(0);
-    }
   };
 
   const handleRiskIt = async () => {
@@ -864,7 +886,21 @@ export default function GameScreen() {
   };
 
   const handleShareResult = async () => {
-    try { await Share.share({ message: `I just hacked $${formatNumber(score)} into my vault on Tap Heist! x${formatNumber(multiplier)} multiplier. Can you beat my heist?` }); } catch (_) {}
+    const loot = activeWorld.id === 'diamond_world' ? `${formatNumber(runDiamondsEarned)} diamonds` : `$${formatNumber(score)}`;
+    const message = `I just stole ${loot} in Tap Heist with a ${runMaxCombo} combo. Can you beat my heist?`;
+    let url: string | undefined;
+    try {
+      // The buttons leave the screen while the picture is taken.
+      setIsWinSkipped(true);
+      setIsCapturing(true);
+      await new Promise((resolve) => setTimeout(resolve, 80));
+      url = await captureRef(screenRef, { format: 'png', result: 'tmpfile' });
+    } catch (e) {
+      console.log('No picture to share', e);
+    } finally {
+      setIsCapturing(false);
+    }
+    try { await Share.share(url ? { message, url } : { message }); } catch (_) {}
   };
 
   const processGameOver = async () => {
@@ -923,7 +959,7 @@ export default function GameScreen() {
     if (!isReplay) {
       await SecureStore.setItemAsync(STORAGE_KEYS.defeatedBosses, JSON.stringify([...defeated, boss.id]));
     }
-    awardRankUp(totalHeists, Math.max(lifetimeMaxCombo, combo + 1), BOSS_WIN_SHOW_MS);
+    awardRankUp(totalHeists, Math.max(lifetimeMaxCombo, combo + 1), WIN_SHOW_MS);
     closeInventory();
     setGameState('BOSS_DEFEATED');
   };
@@ -1014,6 +1050,7 @@ export default function GameScreen() {
   };
 
   const handleTap = async () => {
+    if (gameState === 'CASHED_OUT' && !isWinSkipped && Date.now() < winEndsAt.current) { setIsWinSkipped(true); return; }
     if (gameState === 'START' || gameState === 'CASHED_OUT') { await requestStartGame(); return; }
     if (gameState === 'TUTORIAL') { setGameState('PLAYING'); startRotation(getSpeedDuration(combo), 1); return; }
     
@@ -1219,24 +1256,23 @@ export default function GameScreen() {
 
   const radius = (CIRCLE_SIZE - STROKE_WIDTH) / 2;
   const riskInterval = activeWorld.id === 'blood' ? 5 : 10;
+  const isVaultLocked = gameState === 'GAMEOVER' || gameState === 'REVIVE_OFFER';
   const modeColor = isOverdrive
     ? '#FFC83D'
-    : isFirewallActive
+    : isFirewallActive && gameState !== 'START'
       ? '#FF8A00'
       : isBossScene && activeBoss
         ? activeBoss.themeColor
-        : undefined;
+        : isVaultLocked ? COLORS.danger : undefined;
 
   const isDirectionWarning = (gameState === 'PLAYING' || gameState === 'BOSS_BATTLE') && combo > 0 && (combo + 1) % 5 === 0;
   
-  // End screens have more buttons, so the vault moves up to stay clear of them.
-  const isEndScreen = ['GAMEOVER', 'BOSS_DEFEATED', 'CASHED_OUT', 'REVIVE_OFFER'].includes(gameState);
   const canTapVault = ['PLAYING', 'START', 'CASHED_OUT', 'TUTORIAL', 'MINE_TUTORIAL', 'BOSS_BATTLE'].includes(gameState);
 
   return (
     <SafeAreaView style={[styles.safeArea, { backgroundColor: displayWorld.bg }]}>
       <StatusBar style={isLightColor(displayWorld.bg) ? 'dark' : 'light'} />
-      <Animated.View style={[styles.mainWrap, shakeStyle]}>
+      <Animated.View ref={screenRef} collapsable={false} style={[styles.mainWrap, { backgroundColor: displayWorld.bg }, shakeStyle]}>
         
         <GameHeader 
           activeWorld={displayWorld}
@@ -1266,35 +1302,50 @@ export default function GameScreen() {
           bossLives={bossLives}
         />
 
-        <Pressable testID="vault-touch-area" style={[styles.touchArea, isEndScreen && styles.touchAreaRaised]} onPressIn={canTapVault ? handleTap : undefined} disabled={!canTapVault}>
-          <VaultRing 
-            CIRCLE_SIZE={CIRCLE_SIZE}
-            STROKE_WIDTH={STROKE_WIDTH}
-            radius={radius}
-            activeWorld={displayWorld}
-            targetOpacityStyle={targetOpacityStyle}
-            targetOffsetStyle={targetOffsetStyle}
-            isDiamondTarget={isDiamondTarget}
-            targetAngle={targetAngle}
-            zoneSize={activeZoneSize}
-            direction={direction}
-            riskInterval={riskInterval}
-            modeColor={modeColor}
-            gameState={gameState}
-            hitFlashStyle={hitFlashStyle}
-            pointerAnimatedStyle={pointerAnimatedStyle}
-            activeSkin={activeSkin}
-            currentRewardTier={currentRewardTier} 
-            activeBoss={isBossScene ? activeBoss : null}
-            bossHitsLeft={bossHitsLeft}
-            isTargetArmored={isTargetArmored}
-            fakeAngles={fakeAngles}
-            combo={combo}
-            isOverdrive={isOverdrive}
-            isDecoyActive={isDecoyActive}
-            decoyAngle={decoyAngle}
-            decoyZoneSize={DECOY_ZONE_SIZE}
-          />
+        <Pressable testID="vault-touch-area" style={styles.touchArea} onPressIn={canTapVault ? handleTap : undefined} disabled={!canTapVault}>
+          <Animated.View style={vaultLiftStyle}>
+            {gameState === 'RISK' || gameState === 'CASHED_OUT' ? (
+              <VaultOpen
+                size={CIRCLE_SIZE}
+                trackRadius={radius}
+                trackWidth={STROKE_WIDTH}
+                worldId={activeWorld.id}
+                isOpen={gameState === 'CASHED_OUT'}
+                isSkipped={isWinSkipped}
+                loot={getLootTier(score, activeWorld.id === 'diamond_world')}
+              />
+            ) : (
+              <VaultRing 
+                CIRCLE_SIZE={CIRCLE_SIZE}
+                STROKE_WIDTH={STROKE_WIDTH}
+                radius={radius}
+                activeWorld={displayWorld}
+                targetOpacityStyle={targetOpacityStyle}
+                targetOffsetStyle={targetOffsetStyle}
+                isDiamondTarget={isDiamondTarget}
+                targetAngle={targetAngle}
+                zoneSize={activeZoneSize}
+                direction={direction}
+                riskInterval={riskInterval}
+                modeColor={modeColor}
+                gameState={gameState}
+                hitFlashStyle={hitFlashStyle}
+                pointerAnimatedStyle={pointerAnimatedStyle}
+                activeSkin={activeSkin}
+                currentRewardTier={currentRewardTier} 
+                activeBoss={isBossScene ? activeBoss : null}
+                bossHitsLeft={bossHitsLeft}
+                isTargetArmored={isTargetArmored}
+                fakeAngles={fakeAngles}
+                combo={combo}
+                isOverdrive={isOverdrive}
+                isLocked={isVaultLocked}
+                isDecoyActive={isDecoyActive}
+                decoyAngle={decoyAngle}
+                decoyZoneSize={DECOY_ZONE_SIZE}
+              />
+            )}
+          </Animated.View>
         </Pressable>
 
         <TacticalArsenal 
@@ -1317,7 +1368,9 @@ export default function GameScreen() {
           gameState={gameState}
           setGameState={setGameState}
           activeWorld={displayWorld}
-          mainNextUnlock={mainNextUnlock}
+          mainNextUnlock={getNextUnlock(bank, diamonds, unlockedItems.skins, unlockedItems.worlds)}
+          isWinSkipped={isWinSkipped}
+          isCapturing={isCapturing}
           missionBadge={missionBadge}
           score={score}
           multiplier={multiplier}
@@ -1357,6 +1410,5 @@ export default function GameScreen() {
 const styles = StyleSheet.create({
   safeArea: { flex: 1 },
   mainWrap: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  touchAreaRaised: { paddingBottom: 150 },
   touchArea: { flex: 1, alignItems: 'center', justifyContent: 'center', width: '100%' },
 });
