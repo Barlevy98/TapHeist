@@ -315,9 +315,8 @@ describe('bank half', () => {
     expect(half).toBe(375); // of 10 hits at $25 and 10 at $50
     expect(screen.getByText('x2')).toBeTruthy();
     await missNext();
-    await press(/Give up/);
     const kept = Number(mockStore.vault_bank);
-    expect(kept).toBeGreaterThan(half);
+    expect(kept).toBe(481); // and a quarter of the $425 still in play
     expect(screen.getByText(`You keep $${kept.toLocaleString()} of your loot`)).toBeTruthy();
     expect(mockStore.stat_best_run_cash).toBe(String(kept));
   });
