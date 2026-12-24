@@ -13,13 +13,14 @@ import { Card, Screen, TEXT } from '../components/Screen';
 import { BOSS_LIVES, BOSS_PHASES } from '../bossFight';
 import { playSound } from '../sound';
 import { COLORS, FONT, mixColors } from '../theme';
-import { STORAGE_KEYS, getBossReward, titleCase } from '../gameHelpers';
+import { STORAGE_KEYS, getBossPrizeDays, getBossReward, titleCase, todayKey } from '../gameHelpers';
 
 export default function BossesScreen() {
   const router = useRouter();
   const [bank, setBank] = useState(0);
   const [diamonds, setDiamonds] = useState(0);
   const [unlockedBosses, setUnlockedBosses] = useState<string[]>([]);
+  const [prizeDays, setPrizeDays] = useState<Record<string, string>>({});
   const [defeatedBosses, setDefeatedBosses] = useState<string[]>([]);
 
   useFocusEffect(
@@ -38,6 +39,7 @@ export default function BossesScreen() {
       setBank(savedBank ? Number(savedBank) : 0);
       setDiamonds(savedDiamonds ? Number(savedDiamonds) : 0);
       setUnlockedBosses(savedBosses ? JSON.parse(savedBosses) : []);
+      setPrizeDays(await getBossPrizeDays());
       setDefeatedBosses(savedDefeated ? JSON.parse(savedDefeated) : []);
     } catch (e) {
       console.log('Error loading boss data', e);
@@ -69,6 +71,7 @@ export default function BossesScreen() {
       <ScrollView contentContainerStyle={styles.list}>
         {BOSSES.map((boss, index) => {
           const isDefeated = defeatedBosses.includes(boss.id);
+          const isPrizePaid = isDefeated && prizeDays[boss.id] === todayKey();
           const reward = getBossReward(boss, isDefeated);
           // A boss opens only after the one before it was beaten.
           const previous = BOSSES[index - 1];
@@ -105,11 +108,13 @@ export default function BossesScreen() {
                 ))}
               </View>
               <View style={styles.reward}>
-                <Text style={TEXT.body}>{isDefeated ? 'Prize for a rematch' : 'Prize'}</Text>
-                <View style={styles.row}>
-                  <Price amount={reward.cash} currency="cash" size={17} />
-                  <Price amount={reward.diamonds} currency="diamond" size={17} />
-                </View>
+                <Text style={TEXT.body}>{isPrizePaid ? 'Next prize tomorrow' : isDefeated ? "Today's prize" : 'Prize'}</Text>
+                {!isPrizePaid && (
+                  <View style={styles.row}>
+                    <Price amount={reward.cash} currency="cash" size={17} />
+                    <Price amount={reward.diamonds} currency="diamond" size={17} />
+                  </View>
+                )}
               </View>
               {unlockedBosses.includes(boss.id)
                 ? <Button small label={isDefeated ? 'Fight again' : 'Fight'} color={boss.themeColor} onPress={() => handleStartBoss(boss)} />

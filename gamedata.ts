@@ -141,18 +141,18 @@ export const WORLDS: World[] = [
   { id: 'retro', name: 'RETRO ARCADE', currency: 'cash', price: 3000, bg: '#1A0B2E', vaultRing: '#FF007F', textPrimary: '#FFD700', textSecondary: '#00FFFF', trait: '+20% Cash Multiplier, Slower Speed' },
   { id: 'arctic', name: 'ARCTIC LAB', currency: 'cash', price: 8000, bg: '#071B33', vaultRing: '#D1D1D6', textPrimary: '#E9F8FF', textSecondary: '#8FC3DE', trait: 'Slippery Pointer (Extra Forgiving Hit Zone)' },
   
-  { id: 'diamond_world', name: 'DIAMOND MINE', currency: 'diamond', price: 250, bg: '#050011', vaultRing: '#110022', textPrimary: '#00FFFF', textSecondary: '#660088', trait: 'Earn Diamonds Only (High Combo Yield)' },
-  { id: 'zk_vault', name: 'ZERO-KNOWLEDGE', currency: 'diamond', price: 500, bg: '#09090B', vaultRing: '#27272A', textPrimary: '#A1A1AA', textSecondary: '#52525B', trait: 'Invisible Target Zone After First Rotation' },
-  { id: 'cyber', name: 'CYBERPUNK NEON', currency: 'diamond', price: 750, bg: '#001A22', vaultRing: '#00FFFF', textPrimary: '#FFFF00', textSecondary: '#FF0055', trait: 'Neon Overdrive: Auto-Risk! No Pauses.' },
-  { id: 'poh_vault', name: 'PROOF-OF-HISTORY', currency: 'diamond', price: 1000, bg: '#001008', vaultRing: '#004D2A', textPrimary: '#14F195', textSecondary: '#FFFFFF', trait: 'x5 Base Cash, Fast Speed' },
-  { id: 'blood', name: 'BLOOD MOON', currency: 'diamond', price: 1500, bg: '#1A0000', vaultRing: '#330000', textPrimary: '#FF3B30', textSecondary: '#800000', trait: 'Extreme: Risk Mode Every 5 Hits' },
-  { id: 'nebula', name: 'DEEP NEBULA', currency: 'diamond', price: 4000, bg: '#020210', vaultRing: '#0D1B2A', textPrimary: '#E0AA3E', textSecondary: '#415A77', trait: 'Ultra Fast, Base 3x Diamonds Per Hit' },
+  { id: 'diamond_world', name: 'DIAMOND MINE', currency: 'diamond', price: 120, bg: '#050011', vaultRing: '#110022', textPrimary: '#00FFFF', textSecondary: '#660088', trait: 'Earn Diamonds Only (High Combo Yield)' },
+  { id: 'zk_vault', name: 'ZERO-KNOWLEDGE', currency: 'diamond', price: 250, bg: '#09090B', vaultRing: '#27272A', textPrimary: '#A1A1AA', textSecondary: '#52525B', trait: 'Invisible Target Zone After First Rotation' },
+  { id: 'cyber', name: 'CYBERPUNK NEON', currency: 'diamond', price: 450, bg: '#001A22', vaultRing: '#00FFFF', textPrimary: '#FFFF00', textSecondary: '#FF0055', trait: 'Neon Overdrive: Auto-Risk! No Pauses.' },
+  { id: 'poh_vault', name: 'PROOF-OF-HISTORY', currency: 'diamond', price: 700, bg: '#001008', vaultRing: '#004D2A', textPrimary: '#14F195', textSecondary: '#FFFFFF', trait: 'x5 Base Cash, Fast Speed' },
+  { id: 'blood', name: 'BLOOD MOON', currency: 'diamond', price: 1000, bg: '#1A0000', vaultRing: '#330000', textPrimary: '#FF3B30', textSecondary: '#800000', trait: 'Risk Every 5 Hits, Each Risk Shrinks The Target' },
+  { id: 'nebula', name: 'DEEP NEBULA', currency: 'diamond', price: 2000, bg: '#020210', vaultRing: '#0D1B2A', textPrimary: '#E0AA3E', textSecondary: '#415A77', trait: 'Fast Speed, 5 Diamonds Per Diamond Hit' },
 ];
 
 export const POWER_UPS: PowerUp[] = [
-  { id: 'time_freeze', name: 'TIME FREEZE', desc: 'Slows pointer for 3 seconds.', price: 15000, currency: 'cash', color: '#00FFFF' },
-  { id: 'smart_shield', name: 'SMART SHIELD', desc: 'Blocks 1 miss. Keeps combo alive.', price: 50000, currency: 'cash', color: '#00FF66' },
-  { id: 'precision_focus', name: 'PRECISION FOCUS', desc: 'Double hit-zone size for 5 taps.', price: 15, currency: 'diamond', color: '#FFCC00' },
+  { id: 'time_freeze', name: 'TIME FREEZE', desc: 'Slows pointer for 3 seconds. Once per heist.', price: 1000, currency: 'cash', color: '#00FFFF' },
+  { id: 'smart_shield', name: 'SMART SHIELD', desc: 'Blocks 1 miss. Keeps combo alive. Once per heist.', price: 2500, currency: 'cash', color: '#00FF66' },
+  { id: 'precision_focus', name: 'PRECISION FOCUS', desc: 'Double hit-zone size for 5 taps. Once per heist.', price: 10, currency: 'diamond', color: '#FFCC00' },
 ];
 
 export const BOSSES: Boss[] = [
@@ -160,7 +160,7 @@ export const BOSSES: Boss[] = [
     id: 'boss_mainframe',
     name: 'THE MAINFRAME',
     desc: 'An old server behind heavy armor. Steel targets need two hits.',
-    unlockCost: 50000,
+    unlockCost: 8000,
     unlockCurrency: 'cash',
     targetHits: 20,
     startDuration: 1900,
@@ -169,15 +169,15 @@ export const BOSSES: Boss[] = [
     trick: 'armor',
     trickChance: 0.35,
     trickTip: 'Steel targets need two hits',
-    rewardCash: 250000,
-    rewardDiamonds: 50,
+    rewardCash: 20000,
+    rewardDiamonds: 40,
     themeColor: '#FF3B30' 
   },
   {
     id: 'boss_quantum',
     name: 'QUANTUM CORE',
     desc: 'An unstable core. Its targets flash, then jump somewhere else.',
-    unlockCost: 200,
+    unlockCost: 150,
     unlockCurrency: 'diamond',
     targetHits: 35,
     startDuration: 1700,
@@ -186,15 +186,15 @@ export const BOSSES: Boss[] = [
     trick: 'jump',
     trickChance: 0.45,
     trickTip: 'Flashing targets can jump',
-    rewardCash: 1000000,
-    rewardDiamonds: 300,
+    rewardCash: 75000,
+    rewardDiamonds: 120,
     themeColor: '#00FFFF' 
   },
   {
     id: 'boss_ai_overlord',
     name: 'A.I. OVERLORD',
     desc: 'It learns. Fake targets appear where you just hit.',
-    unlockCost: 2500000,
+    unlockCost: 250000,
     unlockCurrency: 'cash',
     targetHits: 50,
     startDuration: 1500,
@@ -203,8 +203,8 @@ export const BOSSES: Boss[] = [
     trick: 'fakes',
     trickChance: 0.6,
     trickTip: 'Hollow targets are fake',
-    rewardCash: 10000000,
-    rewardDiamonds: 1000,
+    rewardCash: 500000,
+    rewardDiamonds: 400,
     themeColor: '#FF00FF' 
   }
 ];
@@ -217,9 +217,9 @@ export const WEEKLY_MISSIONS: WeeklyMission[] = [
   { id: 'w_combo_75', title: 'CYBER LEGEND', desc: 'Reach a Combo of 75 this week', type: 'combo', target: 75, rewardType: 'diamond', rewardValue: 800 },
   
   { id: 'w_mult_8', title: 'RISING STAKES', desc: 'Reach a x8 Multiplier this week', type: 'multiplier', target: 8, rewardType: 'cash', rewardValue: 10000 },
-  { id: 'w_mult_16', title: 'EMERGENCY LEVERAGE', desc: 'Reach a x16 Multiplier this week', type: 'multiplier', target: 16, rewardType: 'diamond', rewardValue: 100 },
-  { id: 'w_mult_32', title: 'HIGH ROLLER WEEK', desc: 'Reach a x32 Multiplier this week', type: 'multiplier', target: 32, rewardType: 'diamond', rewardValue: 350 },
-  { id: 'w_mult_64', title: 'GOD OF RISK', desc: 'Reach a x64 Multiplier this week', type: 'multiplier', target: 64, rewardType: 'diamond', rewardValue: 700 },
+  { id: 'w_mult_16', title: 'EMERGENCY LEVERAGE', desc: 'Reach a x16 Multiplier this week', type: 'multiplier', target: 16, rewardType: 'diamond', rewardValue: 50 },
+  { id: 'w_mult_32', title: 'HIGH ROLLER WEEK', desc: 'Reach a x32 Multiplier this week', type: 'multiplier', target: 32, rewardType: 'diamond', rewardValue: 150 },
+  { id: 'w_mult_64', title: 'GOD OF RISK', desc: 'Reach a x64 Multiplier this week', type: 'multiplier', target: 64, rewardType: 'diamond', rewardValue: 300 },
   
   { id: 'w_heists_5', title: 'THE APPRENTICE', desc: 'Complete 5 successful heists this week', type: 'weekly_heists', target: 5, rewardType: 'cash', rewardValue: 5000 },
   { id: 'w_heists_10', title: 'THE GHOST CREW', desc: 'Complete 10 successful heists this week', type: 'weekly_heists', target: 10, rewardType: 'cash', rewardValue: 20000 },
@@ -246,12 +246,12 @@ export const MISSIONS: Mission[] = [
   { id: 'm_med_1', title: 'ROOKIE HACKER', desc: 'Reach a Combo of 15', type: 'combo', target: 15, rewardType: 'diamond', rewardValue: 15 },
   { id: 'm_med_3', title: 'SAVINGS ACCOUNT', desc: 'Accumulate $10,000 in Bank', type: 'bank', target: 10000, rewardType: 'diamond', rewardValue: 30 }, 
   { id: 'm_hard_1', title: 'PRO HACKER', desc: 'Reach a Combo of 30', type: 'combo', target: 30, rewardType: 'diamond', rewardValue: 100 }, 
-  { id: 'm_hard_3', title: 'VAULT BREAKER', desc: 'Accumulate $50,000 in Bank', type: 'bank', target: 50000, rewardType: 'diamond', rewardValue: 150 }, 
-  { id: 'm_new_1', title: 'DIAMOND RUSH', desc: 'Reach a Combo of 40', type: 'combo', target: 40, rewardType: 'diamond', rewardValue: 250 },
-  { id: 'm_epic_1', title: 'GODLIKE FOCUS', desc: 'Reach a Combo of 50', type: 'combo', target: 50, rewardType: 'diamond', rewardValue: 500 }, 
-  { id: 'm_epic_3', title: 'THE 1 PERCENT', desc: 'Accumulate $1,000,000 in Bank', type: 'bank', target: 1000000, rewardType: 'diamond', rewardValue: 1000 }, 
-  { id: 'm_epic_4', title: 'UNTOUCHABLE', desc: 'Reach x32 Multiplier', type: 'multiplier', target: 32, rewardType: 'diamond', rewardValue: 1500 },
-  { id: 'm_new_3', title: 'MASTER GAMBLER', desc: 'Reach x128 Multiplier', type: 'multiplier', target: 128, rewardType: 'diamond', rewardValue: 3000 },
+  { id: 'm_hard_3', title: 'VAULT BREAKER', desc: 'Accumulate $50,000 in Bank', type: 'bank', target: 50000, rewardType: 'diamond', rewardValue: 100 }, 
+  { id: 'm_new_1', title: 'DIAMOND RUSH', desc: 'Reach a Combo of 40', type: 'combo', target: 40, rewardType: 'diamond', rewardValue: 200 },
+  { id: 'm_epic_1', title: 'GODLIKE FOCUS', desc: 'Reach a Combo of 50', type: 'combo', target: 50, rewardType: 'diamond', rewardValue: 400 }, 
+  { id: 'm_epic_3', title: 'THE 1 PERCENT', desc: 'Accumulate $1,000,000 in Bank', type: 'bank', target: 1000000, rewardType: 'diamond', rewardValue: 600 }, 
+  { id: 'm_epic_4', title: 'UNTOUCHABLE', desc: 'Reach x32 Multiplier', type: 'multiplier', target: 32, rewardType: 'diamond', rewardValue: 150 },
+  { id: 'm_new_3', title: 'MASTER GAMBLER', desc: 'Reach x128 Multiplier', type: 'multiplier', target: 128, rewardType: 'diamond', rewardValue: 500 },
 ];
 
 export const SKILLS: Skill[] = [
@@ -262,11 +262,11 @@ export const SKILLS: Skill[] = [
     maxLevel: 5,
     levels: [
       { level: 0, cost: 0, currency: 'cash', value: 0 }, 
-      { level: 1, cost: 25000, currency: 'cash', value: 5 }, 
-      { level: 2, cost: 75000, currency: 'cash', value: 10 },
-      { level: 3, cost: 200000, currency: 'cash', value: 15 },
-      { level: 4, cost: 500000, currency: 'cash', value: 20 },
-      { level: 5, cost: 1500000, currency: 'cash', value: 25 },
+      { level: 1, cost: 2500, currency: 'cash', value: 5 }, 
+      { level: 2, cost: 15000, currency: 'cash', value: 10 },
+      { level: 3, cost: 75000, currency: 'cash', value: 15 },
+      { level: 4, cost: 250000, currency: 'cash', value: 20 },
+      { level: 5, cost: 750000, currency: 'cash', value: 25 },
     ],
   },
   {
@@ -290,9 +290,9 @@ export const SKILLS: Skill[] = [
     maxLevel: 3,
     levels: [
       { level: 0, cost: 0, currency: 'cash', value: 1 }, 
-      { level: 1, cost: 100000, currency: 'cash', value: 2 }, 
-      { level: 2, cost: 500000, currency: 'cash', value: 4 }, 
-      { level: 3, cost: 2500000, currency: 'cash', value: 8 }, 
+      { level: 1, cost: 25000, currency: 'cash', value: 2 }, 
+      { level: 2, cost: 150000, currency: 'cash', value: 4 }, 
+      { level: 3, cost: 750000, currency: 'cash', value: 8 }, 
     ],
   },
 ];

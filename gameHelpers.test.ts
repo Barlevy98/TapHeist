@@ -55,12 +55,12 @@ describe('GameHelpers - Logic & Economy Tests (Production Version)', () => {
 
     it('should sum rewards correctly when jumping from SCRIPT KIDDIE to WHITE HAT', () => {
       // דילוג על הרמות מהבסיס:
-      // PACKET SNIFFER (5000 cash)
-      // MALWARE DEV (15000 cash)
+      // PACKET SNIFFER (1500 cash)
+      // MALWARE DEV (4000 cash)
       // WHITE HAT (25 diamonds)
-      // סך הכל: 20000 כסף, 25 יהלומים
+      // סך הכל: 5500 כסף, 25 יהלומים
       const rewards = getCumulativeRankRewards('SCRIPT KIDDIE', 'WHITE HAT');
-      expect(rewards.cash).toBe(20000);
+      expect(rewards.cash).toBe(5500);
       expect(rewards.diamonds).toBe(25);
     });
 
@@ -74,11 +74,11 @@ describe('GameHelpers - Logic & Economy Tests (Production Version)', () => {
 
     it('should sum multiple mixed rewards for large jumps', () => {
       // קפיצה מ- WHITE HAT ל- BLACK HAT
-      // SYSTEM ADMIN (50000 cash)
+      // SYSTEM ADMIN (12000 cash)
       // BLACK HAT (75 diamonds)
-      // סך הכל: 50000 כסף, 75 יהלומים
+      // סך הכל: 12000 כסף, 75 יהלומים
       const rewards = getCumulativeRankRewards('WHITE HAT', 'BLACK HAT');
-      expect(rewards.cash).toBe(50000);
+      expect(rewards.cash).toBe(12000);
       expect(rewards.diamonds).toBe(75);
     });
   });

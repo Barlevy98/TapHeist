@@ -33,18 +33,18 @@ const open = async (element: React.JSX.Element, saved: Record<string, string>) =
 };
 
 it('upgrades a skill once and takes its price', async () => {
-  await open(<SkillsScreen />, { vault_bank: '30000' });
-  await press(screen.getByText('Upgrade $25,000'));
-  expect(mockStore.vault_bank).toBe('5000');
+  await open(<SkillsScreen />, { vault_bank: '5000' });
+  await press(screen.getByText('Upgrade $2,500'));
+  expect(mockStore.vault_bank).toBe('2500');
   expect(screen.getByText('Level 1 of 5')).toBeTruthy();
-  await press(screen.getByText('Upgrade $75,000'));
-  expect(mockStore.vault_bank).toBe('5000');
+  await press(screen.getByText('Upgrade $15,000'));
+  expect(mockStore.vault_bank).toBe('2500');
 });
 
 it('unlocks a boss only with enough money', async () => {
-  await open(<BossesScreen />, { vault_bank: '49999' });
-  await press(screen.getByText('Unlock $50,000'));
-  expect(mockStore).toEqual({ vault_bank: '49999' });
+  await open(<BossesScreen />, { vault_bank: '7999' });
+  await press(screen.getByText('Unlock $8,000'));
+  expect(mockStore).toEqual({ vault_bank: '7999' });
   expect(screen.getByText('$1 more to go')).toBeTruthy();
 });
 
