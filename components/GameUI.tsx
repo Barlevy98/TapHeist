@@ -34,6 +34,8 @@ export default function GameUI({
   dismissRiskTutorial,
   handleCashOut,
   handleRiskIt,
+  handleBankHalf = null,
+  securedCash = 0,
   processGameOver,
   startGame,
   handleShareResult,
@@ -105,6 +107,9 @@ export default function GameUI({
               <Text style={[styles.riskTutorialText, { color: activeWorld.textPrimary }]}>Cash out keeps your loot. Risk it doubles the multiplier, but a miss costs 75% of the loot.</Text>
             )}
             <Button label={`CASH OUT $${formatNumber(score)}`} color={COLORS.target} onPress={handleCashOut} />
+            {handleBankHalf && (
+              <Button small outline label={`Bank $${formatNumber(Math.floor(score / 2))} and stay at x${formatNumber(multiplier)}`} color={COLORS.gold} onPress={handleBankHalf} />
+            )}
             <Button label={`RISK IT x${formatNumber(multiplier * 2)}`} color={COLORS.danger} onPress={handleRiskIt} />
           </View>
         )}
@@ -113,7 +118,7 @@ export default function GameUI({
           <View style={styles.panel}>
             <Text style={[styles.gameOverText, { color: activeWorld.textPrimary }]}>Caught!</Text>
             <Button label="WATCH AD TO CONTINUE" color={COLORS.gold} onPress={onRevive} />
-            <Button label={isDiamondWorld ? `Give up, keep ${formatNumber(runDiamondsEarned)} diamonds` : `Give up, keep $${formatNumber(Math.floor(score * 0.25))}`} color={activeWorld.textPrimary} outline small onPress={processGameOver} />
+            <Button label={isDiamondWorld ? `Give up, keep ${formatNumber(runDiamondsEarned)} diamonds` : `Give up, keep $${formatNumber(Math.floor(score * 0.25) + securedCash)}`} color={activeWorld.textPrimary} outline small onPress={processGameOver} />
           </View>
         )}
 
@@ -131,7 +136,7 @@ export default function GameUI({
 
         {gameState === 'CASHED_OUT' && (
           <View style={styles.panel}>
-            <Loot amount={isDiamondWorld ? runDiamondsEarned : score} isDiamonds={isDiamondWorld} isSkipped={isWinSkipped} />
+            <Loot amount={isDiamondWorld ? runDiamondsEarned : score + securedCash} isDiamonds={isDiamondWorld} isSkipped={isWinSkipped} />
             <Text style={styles.lootStats} numberOfLines={1}>
               Combo {runMaxCombo}, multiplier x{formatNumber(multiplier)}{!isDiamondWorld && runDiamondsEarned > 0 ? `, ${formatNumber(runDiamondsEarned)} ${runDiamondsEarned === 1 ? 'diamond' : 'diamonds'}` : ''}
             </Text>
@@ -155,7 +160,7 @@ export default function GameUI({
                 ? `${activeBoss.name}: phase ${getBossPhase(activeBoss.targetHits, bossHitsLeft) + 1} of ${BOSS_PHASES}, ${bossHitsLeft} hits left`
                 : isDiamondWorld
                   ? `You keep all ${formatNumber(runDiamondsEarned)} diamonds`
-                  : `You keep $${formatNumber(consolationPrize)} of your loot`}
+                  : `You keep $${formatNumber(consolationPrize + securedCash)} of your loot`}
             </Text>
             <Text style={[styles.endText, { color: activeWorld.textPrimary, opacity: 0.75, marginTop: -8 }]}>Best combo {runMaxCombo}</Text>
             <Button label="RETRY" color={COLORS.target} onPress={startGame} />

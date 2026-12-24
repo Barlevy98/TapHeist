@@ -20,6 +20,7 @@ import { RewardedAd, RewardedAdEventType, InterstitialAd, AdEventType, TestIds }
 import { retryAdLoads } from '../adRetry';
 import { GAMES_BETWEEN_ADS, loadAd, showAd } from '../ads';
 import GameHeader from '../components/GameHeader';
+import { DevPanel } from '../components/DevPanel';
 import TacticalArsenal from '../components/TacticalArsenal';
 import GameUI from '../components/GameUI';
 import VaultRing from '../components/VaultRing';
@@ -127,6 +128,7 @@ export default function GameScreen() {
   const [diamonds, setDiamonds] = useState(0);
   const [combo, setCombo] = useState(0);
   const [multiplier, setMultiplier] = useState(1);
+  const [securedCash, setSecuredCash] = useState(0); // already in the bank from this heist
   const [consolationPrize, setConsolationPrize] = useState(0);
 
   const [activeSkin, setActiveSkin] = useState<any>(SKINS[0]);
@@ -732,6 +734,7 @@ export default function GameScreen() {
     setMultiplier(startMultBonus); 
     setDirection(1);
     setConsolationPrize(0);
+    setSecuredCash(0);
     setRunMaxCombo(0);
     setRunDiamondsEarned(0);
     setHasRevivedThisRun(false); 
@@ -785,6 +788,7 @@ export default function GameScreen() {
     setMultiplier(startMultBonus); 
     setDirection(1);
     setConsolationPrize(0);
+    setSecuredCash(0);
     setRunMaxCombo(0);
     setRunDiamondsEarned(0);
     setHasRevivedThisRun(false); 
@@ -936,7 +940,7 @@ export default function GameScreen() {
     setTotalHeists(newHeists);
     await incrementWeeklyHeists();
     
-    await updateStatsRecord(STORAGE_KEYS.bestRunCash, score);
+    await updateStatsRecord(STORAGE_KEYS.bestRunCash, score + securedCash);
     updateStatsRecord(STORAGE_KEYS.bestRunDiamonds, runDiamondsEarned);
 
     awardRankUp(newHeists, lifetimeMaxCombo, WIN_SHOW_MS);
@@ -967,13 +971,30 @@ export default function GameScreen() {
     updateStatsRecord(STORAGE_KEYS.maxMultiplier, newMult);
     updateStatsRecord(STORAGE_KEYS.weeklyMaxMultiplier, newMult);
     
+    continueAfterRisk();
+  };
+
+  // The careful choice: half the cash is safe, but the multiplier does not double.
+  const handleBankHalf = async () => {
+    if (riskChoiceMadeRef.current) return;
+    riskChoiceMadeRef.current = true;
+    playSound('buy');
+    await hapticImpact(Haptics.ImpactFeedbackStyle.Medium);
+    const half = Math.floor(score / 2);
+    updateAndPersistBank(half);
+    setSecuredCash((s) => s + half);
+    setScore(score - half);
+    continueAfterRisk();
+  };
+
+  const continueAfterRisk = () => {
     setGameState('PLAYING');
     randomizeTarget();
     setTimeout(() => { startRotation(getSpeedDuration(combo), direction); }, 0);
   };
 
   const handleShareResult = async () => {
-    const loot = activeWorld.id === 'diamond_world' ? `${formatNumber(runDiamondsEarned)} diamonds` : `$${formatNumber(score)}`;
+    const loot = activeWorld.id === 'diamond_world' ? `${formatNumber(runDiamondsEarned)} diamonds` : `$${formatNumber(score + securedCash)}`;
     const message = `I just stole ${loot} in Tap Heist with a ${runMaxCombo} combo. Can you beat my heist?\n${APP_STORE_URL}`;
     let url: string | undefined;
     try {
@@ -1011,7 +1032,7 @@ export default function GameScreen() {
     setTotalHeists(newHeists);
     await incrementWeeklyHeists();
     
-    await updateStatsRecord(STORAGE_KEYS.bestRunCash, calculatedPrize);
+    await updateStatsRecord(STORAGE_KEYS.bestRunCash, calculatedPrize + securedCash);
     updateStatsRecord(STORAGE_KEYS.bestRunDiamonds, runDiamondsEarned);
 
     awardRankUp(newHeists, lifetimeMaxCombo);
@@ -1515,6 +1536,8 @@ export default function GameScreen() {
           dismissRiskTutorial={dismissRiskTutorial}
           handleCashOut={handleCashOut}
           handleRiskIt={handleRiskIt}
+          handleBankHalf={combo >= riskInterval * 2 ? handleBankHalf : null}
+          securedCash={securedCash}
           processGameOver={processGameOver}
           startGame={gameState === 'GAMEOVER' && activeBoss ? () => startBossBattle(activeBoss) : requestStartGame}
           bossHitsLeft={bossHitsLeft}
@@ -1535,6 +1558,18 @@ export default function GameScreen() {
           startBossBattle={startBossBattle}
           activeBoss={activeBoss}
         />
+
+        {__DEV__ && (
+          <DevPanel actions={gameState === 'PLAYING' ? [
+            ['Next hit: choice', () => setCombo(19)],
+            ['Next hit: overdrive', () => setCombo(39)],
+            ['Combo 75', () => setCombo(75)],
+          ] : gameState === 'START' ? [
+            ['+$100,000', () => updateAndPersistBank(100000)],
+            ['+500 diamonds', () => updateAndPersistDiamonds(500)],
+            ...BOSSES.map((boss): [string, () => void] => [`Fight ${boss.name}`, () => startBossBattle(boss)]),
+          ] : []} />
+        )}
 
       </Animated.View>
     </SafeAreaView>
