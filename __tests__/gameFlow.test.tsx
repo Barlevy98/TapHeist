@@ -145,10 +145,10 @@ describe('mines', () => {
   it('cost cash, 10 combo and half the multiplier', async () => {
     await start();
     await playTo(51);
-    expect(screen.getByText('x16 MULTIPLIER')).toBeTruthy();
+    expect(screen.getByText('x16')).toBeTruthy();
     jest.spyOn(Math, 'random').mockReturnValue(0.98); // puts the mine under the pointer
     await missNext();
-    expect(screen.getByText('x8 MULTIPLIER')).toBeTruthy();
+    expect(screen.getByText('x8')).toBeTruthy();
     expect(screen.getByText('42')).toBeTruthy();
   });
 

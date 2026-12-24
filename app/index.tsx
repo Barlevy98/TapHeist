@@ -13,6 +13,7 @@ import Animated, {
 import * as SecureStore from 'expo-secure-store';
 import * as Haptics from 'expo-haptics';
 import { useFocusEffect } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
 import { RewardedAd, RewardedAdEventType, InterstitialAd, AdEventType, TestIds } from 'react-native-google-mobile-ads';
 import * as StoreReview from 'expo-store-review';
 
@@ -45,6 +46,7 @@ import {
   getBossReward,
   applyMineHit
 } from '../gameHelpers';
+import { isLightColor } from '../theme';
 import { pickTargetAngle, pickIsDiamond } from '../targetPicker';
 
 const { width } = Dimensions.get('window');
@@ -254,6 +256,7 @@ export default function GameScreen() {
   const successPulse = useSharedValue(1);
   
   const [lastRewardEarned, setLastRewardEarned] = useState(0);
+  const [lastRewardIsDiamond, setLastRewardIsDiamond] = useState(false);
   const nearMissTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const pointerAnimatedStyle = useAnimatedStyle(() => ({ transform: [{ rotate: `${rotation.value}deg` }] }));
@@ -485,8 +488,9 @@ export default function GameScreen() {
     }
   };
 
-  const playScoreAnimation = (amount: number) => {
+  const playScoreAnimation = (amount: number, isDiamond = false) => {
     setLastRewardEarned(amount);
+    setLastRewardIsDiamond(isDiamond);
     floatAnim.value = 0;
     floatOpacity.value = 1;
     floatAnim.value = withTiming(-60, { duration: 600, easing: Easing.out(Easing.quad) });
@@ -978,7 +982,7 @@ export default function GameScreen() {
         await hapticNotification(Haptics.NotificationFeedbackType.Success);
         updateAndPersistDiamonds(diamondGain);
         setRunDiamondsEarned((d) => d + diamondGain);
-        playScoreAnimation(diamondGain);
+        playScoreAnimation(diamondGain, true);
       } else {
         await hapticImpact(Haptics.ImpactFeedbackStyle.Medium);
         const worldMultiplier = activeWorld.id === 'poh_vault' ? 5 : 1;
@@ -1095,16 +1099,22 @@ export default function GameScreen() {
   };
 
   const radius = (CIRCLE_SIZE - STROKE_WIDTH) / 2;
-  const circumference = 2 * Math.PI * radius;
-  const strokeDasharray = `${(activeZoneSize / 360) * circumference} ${circumference}`;
-  const strokeDashoffset = -(targetAngle / 360) * circumference;
-  
+  const riskInterval = activeWorld.id === 'blood' ? 5 : 10;
+  const modeColor = isOverdrive
+    ? '#FFC83D'
+    : isFirewallActive
+      ? '#FF8A00'
+      : gameState === 'BOSS_BATTLE' && activeBoss
+        ? activeBoss.themeColor
+        : undefined;
+
   const isDirectionWarning = (gameState === 'PLAYING' || gameState === 'BOSS_BATTLE') && combo > 0 && (combo + 1) % 5 === 0;
   
   const canTapVault = ['PLAYING', 'START', 'CASHED_OUT', 'TUTORIAL', 'MINE_TUTORIAL', 'BOSS_BATTLE'].includes(gameState);
 
   return (
     <SafeAreaView style={[styles.safeArea, { backgroundColor: displayWorld.bg }]}>
+      <StatusBar style={isLightColor(displayWorld.bg) ? 'dark' : 'light'} />
       <Animated.View style={[styles.mainWrap, shakeStyle]}>
         
         <GameHeader 
@@ -1115,7 +1125,7 @@ export default function GameScreen() {
           gameState={gameState}
           score={score}
           lastRewardEarned={lastRewardEarned}
-          isDiamondTarget={isDiamondTarget}
+          lastRewardIsDiamond={lastRewardIsDiamond}
           multiplier={isOverdrive ? multiplier * 6 : multiplier}
           floatingScoreStyle={floatingScoreStyle}
           isShieldActive={isShieldActive}
@@ -1143,8 +1153,11 @@ export default function GameScreen() {
             targetOpacityStyle={targetOpacityStyle}
             targetOffsetStyle={targetOffsetStyle}
             isDiamondTarget={isDiamondTarget}
-            strokeDasharray={strokeDasharray}
-            strokeDashoffset={strokeDashoffset}
+            targetAngle={targetAngle}
+            zoneSize={activeZoneSize}
+            direction={direction}
+            riskInterval={riskInterval}
+            modeColor={modeColor}
             gameState={gameState}
             hitFlashStyle={hitFlashStyle}
             pointerAnimatedStyle={pointerAnimatedStyle}

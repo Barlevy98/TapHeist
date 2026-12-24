@@ -3,6 +3,7 @@ import { StyleSheet, Text, View, TouchableOpacity } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { useRouter } from 'expo-router';
 import { CORE_TUTORIAL_STEPS, formatNumber } from '../gameHelpers';
+import { FONT, isLightColor } from '../theme';
 
 export default function GameUI({
   gameState,
@@ -48,8 +49,8 @@ export default function GameUI({
     return () => { clearTimeout(timer); setBossWinReady(false); };
   }, [gameState]);
 
-  // בדיקה אם אנחנו בסקין בהיר כדי למלא את הכפתורים בצבע כהה
-  const isLightWorld = activeWorld.id === 'white' || activeWorld.bg === '#FFFFFF' || activeWorld.bg === '#FFF';
+  // Light worlds need dark buttons
+  const isLightWorld = isLightColor(activeWorld.bg ?? '#050505');
   const buttonBg = isLightWorld ? '#111111' : 'transparent';
   const dynamicBorderWidth = isLightWorld ? 2 : 1;
 
@@ -66,7 +67,7 @@ export default function GameUI({
           <View style={{ alignItems: 'center' }}>
             <Text style={[styles.actionText, { color: activeWorld.textPrimary }]}>TAP TO HACK</Text>
             
-            <Text style={styles.rankText}>
+            <Text style={[styles.rankText, isLightWorld && { color: '#1C1C1E' }]}>
               RANK: {hackerRank}
             </Text>
 
@@ -233,18 +234,18 @@ export default function GameUI({
           <View style={[styles.modalContent, { borderColor: '#00FF66', padding: 25 }]}>
             <Text style={[styles.modalTitle, { color: '#00FF66' }]}>RANK UP!</Text>
             <Text style={styles.modalText}>Your new hacker title is:</Text>
-            <Text style={{ fontSize: 24, fontWeight: '900', color: '#00FFFF', marginVertical: 10, textAlign: 'center' }}>{rankUpModal.rank}</Text>
+            <Text style={{ fontSize: 24, fontFamily: FONT.bold, color: '#00FFFF', marginVertical: 10, textAlign: 'center' }}>{rankUpModal.rank}</Text>
             
             {(rankUpModal.cashReward > 0 || rankUpModal.diamondReward > 0) && (
               <View style={{ backgroundColor: 'rgba(0,255,102,0.1)', padding: 12, borderRadius: 10, marginBottom: 20, width: '100%', alignItems: 'center', borderWidth: 1, borderColor: '#00FF66' }}>
-                <Text style={{ color: '#FFF', fontSize: 12, fontWeight: 'bold', marginBottom: 5 }}>PROMOTION BONUS</Text>
+                <Text style={{ color: '#FFF', fontSize: 12, fontFamily: FONT.semibold, marginBottom: 5 }}>PROMOTION BONUS</Text>
                 {rankUpModal.cashReward > 0 && (
-                  <Text style={{ color: '#00FF66', fontSize: 20, fontWeight: '900' }}>
+                  <Text style={{ color: '#00FF66', fontSize: 20, fontFamily: FONT.bold }}>
                     +${formatNumber(rankUpModal.cashReward)}
                   </Text>
                 )}
                 {rankUpModal.diamondReward > 0 && (
-                  <Text style={{ color: '#00FFFF', fontSize: 20, fontWeight: '900' }}>
+                  <Text style={{ color: '#00FFFF', fontSize: 20, fontFamily: FONT.bold }}>
                     +💎 {formatNumber(rankUpModal.diamondReward)}
                   </Text>
                 )}
@@ -271,69 +272,69 @@ export default function GameUI({
 
 const styles = StyleSheet.create({
   uiContainer: { position: 'absolute', bottom: 50, alignItems: 'center', width: '100%', zIndex: 20 },
-  actionText: { fontSize: 24, fontWeight: 'bold', letterSpacing: 2, marginBottom: 5 },
+  actionText: { fontSize: 24, fontFamily: FONT.semibold, letterSpacing: 2, marginBottom: 5 },
   
-  rankText: { color: '#00FF66', fontSize: 13, fontWeight: 'bold', marginBottom: 15, letterSpacing: 1 },
+  rankText: { color: '#00FF66', fontSize: 13, fontFamily: FONT.semibold, marginBottom: 15, letterSpacing: 1 },
   firewallAlert: { backgroundColor: 'rgba(255,102,0,0.1)', borderWidth: 1, borderColor: '#FF6600', padding: 10, borderRadius: 12, marginBottom: 15, width: '85%', alignItems: 'center' },
-  firewallAlertText: { color: '#FF6600', fontWeight: '900', fontSize: 14 },
+  firewallAlertText: { color: '#FF6600', fontFamily: FONT.bold, fontSize: 14 },
   firewallAlertSub: { color: '#FFF', fontSize: 10, marginTop: 2 },
   
-  mainNextUnlockText: { color: '#FFCC00', fontSize: 11, fontWeight: 'bold', marginBottom: 20, letterSpacing: 1, textTransform: 'uppercase' },
+  mainNextUnlockText: { color: '#FFCC00', fontSize: 11, fontFamily: FONT.semibold, marginBottom: 20, letterSpacing: 1, textTransform: 'uppercase' },
   menuRow: { flexDirection: 'row', gap: 8, flexWrap: 'wrap', justifyContent: 'center', paddingHorizontal: 16 },
   menuButton: { paddingVertical: 10, paddingHorizontal: 16, borderRadius: 20, alignItems: 'center', position: 'relative' },
-  menuButtonText: { color: '#FFCC00', fontWeight: 'bold', fontSize: 13, letterSpacing: 1 },
+  menuButtonText: { color: '#FFCC00', fontFamily: FONT.semibold, fontSize: 13, letterSpacing: 1 },
   badge: { position: 'absolute', top: -6, right: -6, backgroundColor: '#FF3B30', minWidth: 18, height: 18, borderRadius: 9, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
-  badgeText: { color: '#FFF', fontSize: 10, fontWeight: '900' },
+  badgeText: { color: '#FFF', fontSize: 10, fontFamily: FONT.bold },
   riskContainer: { alignItems: 'center', backgroundColor: 'rgba(5, 5, 5, 0.95)', padding: 25, borderRadius: 20, width: '90%', borderWidth: 1, borderColor: '#333' },
-  riskTitle: { fontSize: 30, color: '#FFCC00', fontWeight: '900', letterSpacing: 2 },
+  riskTitle: { fontSize: 30, color: '#FFCC00', fontFamily: FONT.bold, letterSpacing: 2 },
   riskSubtitle: { fontSize: 14, color: '#FFF', marginBottom: 16, letterSpacing: 1 },
   riskTutorialBox: { backgroundColor: 'rgba(255,204,0,0.1)', borderWidth: 1, borderColor: '#FFCC00', borderRadius: 12, padding: 14, marginBottom: 16, width: '100%' },
   riskTutorialText: { color: '#FFF', fontSize: 12, textAlign: 'center', marginBottom: 10 },
   riskTutorialBtn: { alignSelf: 'center', paddingVertical: 8, paddingHorizontal: 20, backgroundColor: '#FFCC00', borderRadius: 16 },
-  riskTutorialBtnText: { color: '#000', fontWeight: '900', fontSize: 12 },
+  riskTutorialBtnText: { color: '#000', fontFamily: FONT.bold, fontSize: 12 },
   
   cashOutButton: { backgroundColor: '#00FF66', paddingVertical: 15, width: '100%', borderRadius: 30, alignItems: 'center', marginBottom: 15 },
-  cashOutText: { color: '#0A0A0A', fontSize: 14, fontWeight: '900' },
+  cashOutText: { color: '#0A0A0A', fontSize: 14, fontFamily: FONT.bold },
   riskItButton: { backgroundColor: 'transparent', borderWidth: 2, borderColor: '#FF3B30', paddingVertical: 15, width: '100%', borderRadius: 30, alignItems: 'center' },
-  riskItText: { color: '#FF3B30', fontSize: 14, fontWeight: '900' },
+  riskItText: { color: '#FF3B30', fontSize: 14, fontFamily: FONT.bold },
   
   gameOverContainer: { alignItems: 'center', width: '100%' },
-  gameOverText: { fontSize: 26, color: '#FF3B30', fontWeight: '900', letterSpacing: 3, textAlign: 'center' },
-  successText: { fontSize: 26, color: '#00FF66', fontWeight: '900', letterSpacing: 2, textAlign: 'center' },
-  scrappedText: { fontSize: 13, color: '#FFCC00', marginTop: 5, marginBottom: 8, fontWeight: 'bold', textAlign: 'center' },
+  gameOverText: { fontSize: 26, color: '#FF3B30', fontFamily: FONT.bold, letterSpacing: 3, textAlign: 'center' },
+  successText: { fontSize: 26, color: '#00FF66', fontFamily: FONT.bold, letterSpacing: 2, textAlign: 'center' },
+  scrappedText: { fontSize: 13, color: '#FFCC00', marginTop: 5, marginBottom: 8, fontFamily: FONT.semibold, textAlign: 'center' },
   runStatsText: { color: '#AAA', fontSize: 11, marginBottom: 16, textAlign: 'center' },
   finalScoreText: { fontSize: 14, marginTop: 5, marginBottom: 8 },
   retryButton: { backgroundColor: '#007AFF', paddingVertical: 15, borderRadius: 30, width: 180, alignItems: 'center' },
-  retryButtonText: { color: '#FFF', fontSize: 16, fontWeight: '900' },
+  retryButtonText: { color: '#FFF', fontSize: 16, fontFamily: FONT.bold },
   shareButton: { backgroundColor: '#FFCC00', paddingVertical: 12, borderRadius: 30, width: 180, alignItems: 'center', marginTop: 12 },
-  shareButtonText: { color: '#0A0A0A', fontSize: 15, fontWeight: '900' },
+  shareButtonText: { color: '#0A0A0A', fontSize: 15, fontFamily: FONT.bold },
   secondaryActionButton: { backgroundColor: '#1A1A1A', borderWidth: 1, borderColor: '#444', paddingVertical: 12, borderRadius: 30, width: 180, alignItems: 'center', marginTop: 12 },
-  secondaryActionText: { color: '#FFF', fontWeight: 'bold', fontSize: 15 },
+  secondaryActionText: { color: '#FFF', fontFamily: FONT.semibold, fontSize: 15 },
   
   tutorialContainer: { alignItems: 'center', backgroundColor: 'rgba(0, 255, 255, 0.1)', padding: 20, borderRadius: 20, borderWidth: 2, borderColor: '#00FFFF', width: '85%' },
-  tutorialTitle: { fontSize: 16, color: '#00FFFF', fontWeight: '900', marginBottom: 10, textAlign: 'center' },
+  tutorialTitle: { fontSize: 16, color: '#00FFFF', fontFamily: FONT.bold, marginBottom: 10, textAlign: 'center' },
   tutorialText: { color: '#FFF', fontSize: 13, textAlign: 'center', marginBottom: 20 },
-  tutorialTap: { color: '#FFCC00', fontSize: 14, fontWeight: 'bold', letterSpacing: 1 },
+  tutorialTap: { color: '#FFCC00', fontSize: 14, fontFamily: FONT.semibold, letterSpacing: 1 },
   
   introOverlay: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(0,0,0,0.88)', justifyContent: 'center', alignItems: 'center', zIndex: 200, padding: 24 },
   introCard: { width: '100%', maxWidth: 340, backgroundColor: '#111', borderWidth: 2, borderColor: '#00FF66', borderRadius: 20, padding: 24, alignItems: 'center' },
-  introTitle: { fontSize: 18, color: '#00FF66', fontWeight: '900', marginBottom: 12, textAlign: 'center', letterSpacing: 1 },
+  introTitle: { fontSize: 18, color: '#00FF66', fontFamily: FONT.bold, marginBottom: 12, textAlign: 'center', letterSpacing: 1 },
   introText: { color: '#FFF', fontSize: 14, textAlign: 'center', lineHeight: 22, marginBottom: 16 },
-  introProgress: { color: '#666', fontSize: 12, fontWeight: 'bold', marginBottom: 16 },
+  introProgress: { color: '#666', fontSize: 12, fontFamily: FONT.semibold, marginBottom: 16 },
   introButton: { backgroundColor: '#00FF66', paddingVertical: 14, paddingHorizontal: 32, borderRadius: 28, width: '100%', alignItems: 'center' },
-  introButtonText: { color: '#0A0A0A', fontWeight: '900', fontSize: 15 },
+  introButtonText: { color: '#0A0A0A', fontFamily: FONT.bold, fontSize: 15 },
   introSkip: { marginTop: 14 },
-  introSkipText: { color: '#666', fontSize: 13, fontWeight: 'bold' },
+  introSkipText: { color: '#666', fontSize: 13, fontFamily: FONT.semibold },
   
   modalOverlay: { position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, backgroundColor: 'rgba(0,0,0,0.85)', justifyContent: 'center', alignItems: 'center', zIndex: 100 },
   modalContent: { width: '80%', backgroundColor: '#111', borderWidth: 2, borderColor: '#FF3B30', padding: 25, borderRadius: 20, alignItems: 'center' },
-  modalTitle: { fontSize: 24, color: '#FF3B30', fontWeight: '900', letterSpacing: 2, marginBottom: 10 },
+  modalTitle: { fontSize: 24, color: '#FF3B30', fontFamily: FONT.bold, letterSpacing: 2, marginBottom: 10 },
   modalText: { color: '#FFF', fontSize: 16, textAlign: 'center', marginBottom: 5 },
-  modalSubText: { color: '#666', fontSize: 14, textAlign: 'center', marginBottom: 25, fontWeight: 'bold' },
+  modalSubText: { color: '#666', fontSize: 14, textAlign: 'center', marginBottom: 25, fontFamily: FONT.semibold },
   dangerButton: { backgroundColor: '#FF3B30', paddingVertical: 15, borderRadius: 30, width: '100%', alignItems: 'center' },
-  dangerButtonText: { color: '#FFF', fontWeight: '900', fontSize: 15 },
+  dangerButtonText: { color: '#FFF', fontFamily: FONT.bold, fontSize: 15 },
 
   scrambleOverlay: { position: 'absolute', top: '25%', width: '100%', alignItems: 'center', zIndex: 150 },
   scrambleBox: { backgroundColor: 'rgba(255, 0, 0, 0.15)', borderWidth: 2, borderColor: '#FF3B30', paddingVertical: 10, paddingHorizontal: 20, borderRadius: 12 },
-  scrambleText: { color: '#FF3B30', fontSize: 20, fontWeight: '900', letterSpacing: 2, textAlign: 'center', textShadowColor: '#FF3B30', textShadowOffset: { width: 0, height: 0 }, textShadowRadius: 10 }
+  scrambleText: { color: '#FF3B30', fontSize: 20, fontFamily: FONT.bold, letterSpacing: 2, textAlign: 'center', textShadowColor: '#FF3B30', textShadowOffset: { width: 0, height: 0 }, textShadowRadius: 10 }
 });

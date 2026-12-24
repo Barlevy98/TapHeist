@@ -1,6 +1,7 @@
 import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import Animated from 'react-native-reanimated';
+import { FONT } from '../theme';
 import Svg, { Path, Polygon, Rect } from 'react-native-svg';
 
 export default function TacticalArsenal({
@@ -75,8 +76,8 @@ export default function TacticalArsenal({
 const styles = StyleSheet.create({
   arsenalContainer: { position: 'absolute', bottom: 30, right: 30, alignItems: 'center', justifyContent: 'flex-end', zIndex: 100 },
   bagButton: { width: 60, height: 60, borderRadius: 30, backgroundColor: 'rgba(10,10,15,0.95)', borderWidth: 1.5, borderColor: '#444', alignItems: 'center', justifyContent: 'center', shadowColor: '#000', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.8, shadowRadius: 10, zIndex: 10 },
-  bagText: { color: '#AAA', fontSize: 8, fontWeight: '900', marginTop: 2, letterSpacing: 1 },
+  bagText: { color: '#AAA', fontSize: 8, fontFamily: FONT.bold, marginTop: 2, letterSpacing: 1 },
   tacticalBtnWrapper: { alignItems: 'center', justifyContent: 'center' },
   tacticalBtn: { backgroundColor: 'rgba(15,15,20,0.95)', paddingVertical: 10, paddingHorizontal: 8, borderRadius: 14, borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.2)', alignItems: 'center', minWidth: 55, shadowColor: '#000', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.8, shadowRadius: 6 },
-  powerCount: { fontSize: 11, fontWeight: '900', letterSpacing: 1, marginTop: 4 },
+  powerCount: { fontSize: 11, fontFamily: FONT.bold, letterSpacing: 1, marginTop: 4 },
 });
