@@ -9,6 +9,7 @@ on:
     paths:
       - 'app.json'
       - 'package-lock.json'
+      - 'plugins/**'
       - 'adUnits.ts'
       - 'scripts/android-check.sh'
       - '.github/workflows/android-check.yml'
