@@ -1,5 +1,5 @@
 import React, { useState, useCallback, useRef, useEffect } from 'react';
-import { StyleSheet, View, Dimensions, Share, Pressable, Platform } from 'react-native';
+import { StyleSheet, View, Dimensions, Share, Pressable } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Animated, {
   useSharedValue,
@@ -15,9 +15,10 @@ import Animated, {
 import * as SecureStore from 'expo-secure-store';
 import * as Haptics from 'expo-haptics';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { RewardedAd, RewardedAdEventType, InterstitialAd, AdEventType, TestIds } from 'react-native-google-mobile-ads';
+import { RewardedAd, RewardedAdEventType, InterstitialAd, AdEventType } from 'react-native-google-mobile-ads';
 
 import { retryAdLoads } from '../adRetry';
+import { INTERSTITIAL_AD_ID, REWARDED_AD_ID } from '../adUnits';
 import { GAMES_BETWEEN_ADS, loadAd, showAd } from '../ads';
 import GameHeader from '../components/GameHeader';
 import { DevPanel } from '../components/DevPanel';
@@ -103,19 +104,11 @@ const circularDistance = (a: number, b: number) => {
   return diff > 180 ? 360 - diff : diff;
 };
 
-const adUnitId = __DEV__ 
-  ? TestIds.REWARDED 
-  : (Platform.OS === 'ios' ? 'ca-app-pub-9244809721385064/8775411934' : 'ca-app-pub-9244809721385064/5943204821');
-
-const rewardedAd = RewardedAd.createForAdRequest(adUnitId, {
+const rewardedAd = RewardedAd.createForAdRequest(REWARDED_AD_ID, {
   requestNonPersonalizedAdsOnly: true,
 });
 
-const interstitialAdUnitId = __DEV__
-  ? TestIds.INTERSTITIAL
-  : (Platform.OS === 'ios' ? 'ca-app-pub-9244809721385064/1265725642' : 'ca-app-pub-9244809721385064/1265725642');
-
-const interstitialAd = InterstitialAd.createForAdRequest(interstitialAdUnitId, {
+const interstitialAd = InterstitialAd.createForAdRequest(INTERSTITIAL_AD_ID, {
   requestNonPersonalizedAdsOnly: true,
 });
 

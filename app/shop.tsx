@@ -1,11 +1,12 @@
 import React, { useState, useCallback, useEffect } from 'react';
-import { StyleSheet, Text, View, TouchableOpacity, ScrollView, Platform } from 'react-native';
+import { StyleSheet, Text, View, TouchableOpacity, ScrollView } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 import { useFocusEffect } from 'expo-router';
 import * as Haptics from 'expo-haptics';
-import { RewardedAd, RewardedAdEventType, AdEventType, TestIds } from 'react-native-google-mobile-ads';
+import { RewardedAd, RewardedAdEventType, AdEventType } from 'react-native-google-mobile-ads';
 
 import { retryAdLoads } from '../adRetry';
+import { REWARDED_AD_ID } from '../adUnits';
 import { loadAd, showAd } from '../ads';
 import { playSound, resumeMusic } from '../sound';
 import { Button } from '../components/Button';
@@ -22,11 +23,7 @@ import { COLORS, FONT, RARITY_COLORS } from '../theme';
 const RARITIES: Rarity[] = ['common', 'rare', 'epic', 'legendary'];
 const TABS = [['skins', 'Pointers'], ['worlds', 'Worlds'], ['powerups', 'Power-ups']] as const;
 
-const adUnitId = __DEV__ 
-  ? TestIds.REWARDED 
-  : (Platform.OS === 'ios' ? 'ca-app-pub-9244809721385064/8775411934' : 'ca-app-pub-9244809721385064/5943204821'); 
-
-const rewardedAd = RewardedAd.createForAdRequest(adUnitId, {
+const rewardedAd = RewardedAd.createForAdRequest(REWARDED_AD_ID, {
   requestNonPersonalizedAdsOnly: true, // חובה לילדים: ללא מעקב מותאם אישית בחנות
 });
 
